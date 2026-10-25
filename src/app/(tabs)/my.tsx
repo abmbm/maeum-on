@@ -1,0 +1,127 @@
+// [14] 마이페이지
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Screen } from "../../components";
+import { colors, fontSize, radius } from "../../constants/theme";
+import { useAppStore } from "../../store/AppStore";
+
+const STREAK_DAYS = 12; // TODO(백엔드): 실제 연속 기록 일수 계산
+
+function MenuRow({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable style={styles.menuRow} onPress={onPress}>
+      <Text style={styles.menuLabel}>{label}</Text>
+      <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+    </Pressable>
+  );
+}
+
+export default function MyScreen() {
+  const { nickname, diaries } = useAppStore();
+  const soon = (name: string) => Alert.alert(name, "준비 중인 기능이에요.");
+
+  const logout = () =>
+    Alert.alert("로그아웃할까요?", undefined, [
+      { text: "취소", style: "cancel" },
+      { text: "로그아웃", style: "destructive", onPress: () => router.replace("/login") },
+    ]);
+
+  return (
+    <Screen edges={["top"]}>
+      <ScrollView contentContainerStyle={styles.container}>
+        <Text style={styles.title}>마이페이지</Text>
+
+        {/* 프로필 */}
+        <View style={styles.profile}>
+          <View style={styles.avatar}>
+            <Ionicons name="person" size={28} color={colors.textSub} />
+          </View>
+          <View>
+            <Text style={styles.name}>{nickname}님</Text>
+            <Text style={styles.count}>나를 위한 기록 {diaries.length}회째</Text>
+          </View>
+        </View>
+
+        {/* 연속 기록 */}
+        <View style={styles.streak}>
+          <View style={styles.streakHead}>
+            <Ionicons name="flame" size={16} color={colors.onPrimary} />
+            <Text style={styles.streakLabel}>꾸준히 기록 중이에요</Text>
+          </View>
+          <Text style={styles.streakMain}>현재 {STREAK_DAYS}일 연속 기록</Text>
+          <Text style={styles.streakSub}>{nickname}님의 마음을 매일 살피고 있어요. 쉬어가는 날이 있어도 괜찮아요.</Text>
+        </View>
+
+        {/* 도움이 필요할 때 */}
+        <Pressable style={styles.help} onPress={() => router.push("/help")}>
+          <View style={styles.helpIcon}>
+            <Ionicons name="hand-left-outline" size={18} color={colors.text} />
+          </View>
+          <Text style={styles.helpText}>지금 도움이 필요할 때</Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+        </Pressable>
+
+        <Text style={styles.group}>앱 설정</Text>
+        <MenuRow label="기록 알림 설정" onPress={() => soon("기록 알림 설정")} />
+        <MenuRow label="즐겨찾기한 기관" onPress={() => soon("즐겨찾기한 기관")} />
+        <MenuRow label="내가 쓴 후기" onPress={() => soon("내가 쓴 후기")} />
+        <MenuRow label="앱 잠금 설정" onPress={() => soon("앱 잠금 설정")} />
+
+        <Text style={styles.group}>계정</Text>
+        <MenuRow label="개인정보 및 데이터 관리" onPress={() => soon("개인정보 및 데이터 관리")} />
+        <Pressable style={styles.menuRow} onPress={logout}>
+          <Text style={[styles.menuLabel, { color: colors.textSub }]}>로그아웃</Text>
+        </Pressable>
+      </ScrollView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { padding: 20, paddingBottom: 40 },
+  title: { fontSize: fontSize.title, fontWeight: "800", color: colors.text, marginTop: 12 },
+  profile: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 20 },
+  avatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  name: { fontSize: fontSize.h2, fontWeight: "800", color: colors.text },
+  count: { fontSize: fontSize.small, color: colors.textSub, marginTop: 2 },
+  streak: { marginTop: 20, padding: 20, borderRadius: radius.lg, backgroundColor: colors.primary, gap: 6 },
+  streakHead: { flexDirection: "row", alignItems: "center", gap: 6 },
+  streakLabel: { fontSize: fontSize.small, fontWeight: "700", color: colors.onPrimary },
+  streakMain: { fontSize: fontSize.title + 2, fontWeight: "800", color: colors.onPrimary },
+  streakSub: { fontSize: fontSize.tiny + 1, color: "#BDBDC4" },
+  help: {
+    marginTop: 14,
+    padding: 16,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  helpIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  helpText: { flex: 1, fontSize: fontSize.body, fontWeight: "700", color: colors.text },
+  group: { fontSize: fontSize.tiny + 1, color: colors.textMuted, marginTop: 28, marginBottom: 4 },
+  menuRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 14,
+  },
+  menuLabel: { fontSize: fontSize.body, color: colors.text },
+});

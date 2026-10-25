@@ -1,0 +1,198 @@
+// [5] 홈 화면: 감정 캘린더
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { EmotionIcon, Fab, Screen } from "../../components";
+import { EMOTIONS, getEmotion, type EmotionId } from "../../constants/emotions";
+import { colors, fontSize, radius } from "../../constants/theme";
+import type { Diary } from "../../data/types";
+import { useAppStore } from "../../store/AppStore";
+import { formatKoreanFull, toDateKey, WEEKDAYS } from "../../utils/date";
+
+// 특정 달에 가장 많이 기록된 감정과 횟수
+function topEmotionOf(diaries: Diary[], year: number, month: number) {
+  const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
+  const counts = new Map<EmotionId, number>();
+  diaries
+    .filter((d) => d.date.startsWith(prefix))
+    .forEach((d) => counts.set(d.emotion, (counts.get(d.emotion) ?? 0) + 1));
+  let top: { id: EmotionId; count: number } | null = null;
+  counts.forEach((count, id) => {
+    if (!top || count > top.count) top = { id, count };
+  });
+  return { top: top as { id: EmotionId; count: number } | null, counts };
+}
+
+export default function HomeScreen() {
+  const { diaries, nickname } = useAppStore();
+  const today = new Date();
+  const todayKey = toDateKey(today);
+  const [cursor, setCursor] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
+
+  const year = cursor.getFullYear();
+  const month = cursor.getMonth();
+  const diaryByDate = new Map(diaries.map((d) => [d.date, d]));
+
+  // 캘린더 칸 만들기 (앞쪽은 지난달 날짜를 흐리게)
+  const firstWeekday = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const prevMonthLast = new Date(year, month, 0).getDate();
+  const cells: { date: Date; inMonth: boolean }[] = [];
+  for (let i = firstWeekday - 1; i >= 0; i--) {
+    cells.push({ date: new Date(year, month - 1, prevMonthLast - i), inMonth: false });
+  }
+  for (let d = 1; d <= daysInMonth; d++) cells.push({ date: new Date(year, month, d), inMonth: true });
+
+  // 이번 달 요약
+  const { top } = topEmotionOf(diaries, year, month);
+  const prev = topEmotionOf(diaries, year, month - 1 < 0 ? 11 : month - 1);
+  const prevCount = top ? prev.counts.get(top.id) ?? 0 : 0;
+  const diff = top ? top.count - prevCount : 0;
+  const diffText =
+    diff > 0 ? `지난달보다 ${diff}회 늘었어요.` : diff < 0 ? `지난달보다 ${-diff}회 줄었어요.` : "지난달과 같아요.";
+
+  const handleDayPress = (date: Date) => {
+    const key = toDateKey(date);
+    const diary = diaryByDate.get(key);
+    if (diary) {
+      router.push({ pathname: "/diary/[id]", params: { id: diary.id } });
+    } else if (key <= todayKey) {
+      router.push({ pathname: "/diary/new", params: { date: key } });
+    }
+  };
+
+  const moveMonth = (delta: number) => setCursor(new Date(year, month + delta, 1));
+
+  return (
+    <Screen edges={["top"]}>
+      <ScrollView contentContainerStyle={styles.container}>
+        <Text style={styles.greeting}>{nickname}님, 오늘 마음은 어때요?</Text>
+        <Text style={styles.date}>{formatKoreanFull(today)}</Text>
+
+        {/* 월 이동 */}
+        <View style={styles.monthRow}>
+          <Text style={styles.month}>
+            {year !== today.getFullYear() ? `${year}년 ` : ""}
+            {month + 1}월
+          </Text>
+          <View style={styles.arrows}>
+            <Pressable onPress={() => moveMonth(-1)} hitSlop={10} accessibilityLabel="이전 달">
+              <Ionicons name="chevron-back" size={20} color={colors.textSub} />
+            </Pressable>
+            <Pressable onPress={() => moveMonth(1)} hitSlop={10} accessibilityLabel="다음 달">
+              <Ionicons name="chevron-forward" size={20} color={colors.textSub} />
+            </Pressable>
+          </View>
+        </View>
+
+        {/* 요일 */}
+        <View style={styles.grid}>
+          {WEEKDAYS.map((w) => (
+            <View key={w} style={styles.cell}>
+              <Text style={styles.weekday}>{w}</Text>
+            </View>
+          ))}
+          {/* 날짜 */}
+          {cells.map(({ date, inMonth }) => {
+            const key = toDateKey(date);
+            const diary = inMonth ? diaryByDate.get(key) : undefined;
+            const isToday = key === todayKey;
+            const isFuture = key > todayKey;
+            return (
+              <Pressable
+                key={key}
+                style={styles.cell}
+                onPress={() => inMonth && handleDayPress(date)}
+                disabled={!inMonth || isFuture}
+              >
+                <View
+                  style={[
+                    styles.dayCircle,
+                    diary && { backgroundColor: getEmotion(diary.emotion).color },
+                    isToday && styles.today,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.dayText,
+                      (!inMonth || isFuture) && { color: colors.textMuted },
+                      diary && styles.dayTextOnColor,
+                    ]}
+                  >
+                    {date.getDate()}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {/* 감정 색상 안내 */}
+        <View style={styles.legend}>
+          {EMOTIONS.map((e) => (
+            <View key={e.id} style={styles.legendItem}>
+              <View style={[styles.legendDot, { backgroundColor: e.color }]} />
+              <Text style={styles.legendText}>{e.label}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* 이번 달 요약 */}
+        <View style={styles.summary}>
+          <Text style={styles.summaryTitle}>이번 달 가장 많이 느낀 감정</Text>
+          {top ? (
+            <View style={styles.summaryRow}>
+              <View style={styles.summaryIcon}>
+                <EmotionIcon id={top.id} size={26} color={colors.text} />
+              </View>
+              <View>
+                <Text style={styles.summaryMain}>
+                  {getEmotion(top.id).label} ({top.count}회)
+                </Text>
+                <Text style={styles.summarySub}>{diffText}</Text>
+              </View>
+            </View>
+          ) : (
+            <Text style={styles.summarySub}>이번 달 기록이 아직 없어요. 오늘의 마음부터 남겨 보세요.</Text>
+          )}
+        </View>
+      </ScrollView>
+
+      <Fab label="오늘 기록하기" onPress={() => router.push("/diary/new")} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { padding: 20, paddingBottom: 100 },
+  greeting: { fontSize: fontSize.title, fontWeight: "800", color: colors.text, marginTop: 12 },
+  date: { fontSize: fontSize.small, color: colors.textSub, marginTop: 6 },
+  monthRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 28 },
+  month: { fontSize: fontSize.h2, fontWeight: "800", color: colors.text },
+  arrows: { flexDirection: "row", gap: 16 },
+  grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 12 },
+  cell: { width: `${100 / 7}%`, height: 46, alignItems: "center", justifyContent: "center" },
+  weekday: { fontSize: fontSize.tiny, color: colors.textMuted },
+  dayCircle: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  today: { borderWidth: 1.5, borderColor: colors.primary },
+  dayText: { fontSize: fontSize.small + 1, color: colors.text },
+  dayTextOnColor: { fontWeight: "700", color: colors.text },
+  legend: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 12 },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
+  legendText: { fontSize: fontSize.tiny, color: colors.textSub },
+  summary: { marginTop: 24, padding: 20, borderRadius: radius.lg, backgroundColor: colors.surface, gap: 14 },
+  summaryTitle: { fontSize: fontSize.small, fontWeight: "700", color: colors.text },
+  summaryRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  summaryIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    backgroundColor: colors.bg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  summaryMain: { fontSize: fontSize.body + 1, fontWeight: "800", color: colors.text },
+  summarySub: { fontSize: fontSize.small, color: colors.textSub, marginTop: 2 },
+});
