@@ -93,8 +93,8 @@ export default function DiaryDetailScreen() {
       </ScrollView>
 
       <View style={styles.bottom}>
-        <AppButton label="수정" variant="secondary" onPress={goEdit} style={{ flex: 1 }} />
-        <AppButton label="삭제" onPress={confirmDelete} style={{ flex: 1 }} />
+        <AppButton label="삭제" variant="secondary" onPress={confirmDelete} style={{ flex: 1 }} />
+        <AppButton label="수정" onPress={goEdit} style={{ flex: 1 }} />
       </View>
     </Screen>
   );
@@ -115,9 +115,20 @@ const styles = StyleSheet.create({
   },
   emotionName: { fontSize: fontSize.title, fontWeight: "800", color: colors.text },
   tags: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6, marginTop: 6 },
-  tag: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.full, backgroundColor: colors.surface },
+  tag: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+    backgroundColor: colors.surface,
+  },
   tagText: { fontSize: fontSize.tiny + 1, color: colors.textSub },
-  aiCard: { marginTop: 28, padding: 18, paddingTop: 22, borderRadius: radius.lg, backgroundColor: colors.surface },
+  aiCard: {
+    marginTop: 28,
+    padding: 18,
+    paddingTop: 22,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+  },
   aiBadge: {
     position: "absolute",
     top: -10,
@@ -129,7 +140,12 @@ const styles = StyleSheet.create({
   },
   aiBadgeText: { fontSize: fontSize.tiny, fontWeight: "700", color: colors.onPrimary },
   aiText: { fontSize: fontSize.body - 1, lineHeight: 22, color: colors.text },
-  sectionLabel: { fontSize: fontSize.small, color: colors.textSub, marginTop: 28, marginBottom: 10 },
+  sectionLabel: {
+    fontSize: fontSize.small,
+    color: colors.textSub,
+    marginTop: 28,
+    marginBottom: 10,
+  },
   memo: { fontSize: fontSize.body, lineHeight: 24, color: colors.text },
   bottom: {
     flexDirection: "row",
