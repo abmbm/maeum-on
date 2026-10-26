@@ -42,15 +42,20 @@ export default function HomeScreen() {
   for (let i = firstWeekday - 1; i >= 0; i--) {
     cells.push({ date: new Date(year, month - 1, prevMonthLast - i), inMonth: false });
   }
-  for (let d = 1; d <= daysInMonth; d++) cells.push({ date: new Date(year, month, d), inMonth: true });
+  for (let d = 1; d <= daysInMonth; d++)
+    cells.push({ date: new Date(year, month, d), inMonth: true });
 
   // 이번 달 요약
   const { top } = topEmotionOf(diaries, year, month);
   const prev = topEmotionOf(diaries, year, month - 1 < 0 ? 11 : month - 1);
-  const prevCount = top ? prev.counts.get(top.id) ?? 0 : 0;
+  const prevCount = top ? (prev.counts.get(top.id) ?? 0) : 0;
   const diff = top ? top.count - prevCount : 0;
   const diffText =
-    diff > 0 ? `지난달보다 ${diff}회 늘었어요.` : diff < 0 ? `지난달보다 ${-diff}회 줄었어요.` : "지난달과 같아요.";
+    diff > 0
+      ? `지난달보다 ${diff}회 늘었어요.`
+      : diff < 0
+        ? `지난달보다 ${-diff}회 줄었어요.`
+        : "지난달과 같아요.";
 
   const handleDayPress = (date: Date) => {
     const key = toDateKey(date);
@@ -107,6 +112,7 @@ export default function HomeScreen() {
                 disabled={!inMonth || isFuture}
               >
                 <View
+                  key={diary ? diary.emotion : "empty"}
                   style={[
                     styles.dayCircle,
                     diary && { backgroundColor: getEmotion(diary.emotion).color },
@@ -154,7 +160,9 @@ export default function HomeScreen() {
               </View>
             </View>
           ) : (
-            <Text style={styles.summarySub}>이번 달 기록이 아직 없어요. 오늘의 마음부터 남겨 보세요.</Text>
+            <Text style={styles.summarySub}>
+              이번 달 기록이 아직 없어요. 오늘의 마음부터 남겨 보세요.
+            </Text>
           )}
         </View>
       </ScrollView>
@@ -168,13 +176,24 @@ const styles = StyleSheet.create({
   container: { padding: 20, paddingBottom: 100 },
   greeting: { fontSize: fontSize.title, fontWeight: "800", color: colors.text, marginTop: 12 },
   date: { fontSize: fontSize.small, color: colors.textSub, marginTop: 6 },
-  monthRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 28 },
+  monthRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 28,
+  },
   month: { fontSize: fontSize.h2, fontWeight: "800", color: colors.text },
   arrows: { flexDirection: "row", gap: 16 },
   grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 12 },
   cell: { width: `${100 / 7}%`, height: 46, alignItems: "center", justifyContent: "center" },
   weekday: { fontSize: fontSize.tiny, color: colors.textMuted },
-  dayCircle: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  dayCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   today: { borderWidth: 1.5, borderColor: colors.primary },
   dayText: { fontSize: fontSize.small + 1, color: colors.text },
   dayTextOnColor: { fontWeight: "700", color: colors.text },
@@ -182,7 +201,13 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { fontSize: fontSize.tiny, color: colors.textSub },
-  summary: { marginTop: 24, padding: 20, borderRadius: radius.lg, backgroundColor: colors.surface, gap: 14 },
+  summary: {
+    marginTop: 24,
+    padding: 20,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    gap: 14,
+  },
   summaryTitle: { fontSize: fontSize.small, fontWeight: "700", color: colors.text },
   summaryRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   summaryIcon: {
