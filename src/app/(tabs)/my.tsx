@@ -5,6 +5,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { Screen } from "../../components";
 import { colors, fontSize, radius } from "../../constants/theme";
 import { useAppStore } from "../../store/AppStore";
+import { logOut, toKoreanError } from "../../services/auth";
 
 const STREAK_DAYS = 12; // TODO(백엔드): 실제 연속 기록 일수 계산
 
@@ -21,10 +22,19 @@ export default function MyScreen() {
   const { nickname, diaries } = useAppStore();
   const soon = (name: string) => Alert.alert(name, "준비 중인 기능이에요.");
 
+  const handleLogout = async () => {
+    try {
+      await logOut();
+      router.replace("/login");
+    } catch (e) {
+      Alert.alert("로그아웃 실패", toKoreanError(e));
+    }
+  };
+
   const logout = () =>
     Alert.alert("로그아웃할까요?", undefined, [
       { text: "취소", style: "cancel" },
-      { text: "로그아웃", style: "destructive", onPress: () => router.replace("/login") },
+      { text: "로그아웃", style: "destructive", onPress: handleLogout },
     ]);
 
   return (

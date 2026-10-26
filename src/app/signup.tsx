@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AppButton, Header, Screen, TextField } from "../components";
 import { colors, fontSize } from "../constants/theme";
+import { signUp, toKoreanError } from "../services/auth";
 
 export default function SignupScreen() {
   const [nickname, setNickname] = useState("");
@@ -11,17 +12,33 @@ export default function SignupScreen() {
   const [password, setPassword] = useState("");
   const [passwordCheck, setPasswordCheck] = useState("");
 
-  const handleNext = () => {
-    if (!nickname || !email || !password) {
+   const [loading, setLoading] = useState(false);
+
+  const handleNext = async () => {
+    if (!nickname.trim() || !email.trim() || !password) {
       Alert.alert("모든 항목을 입력해 주세요.");
+      return;
+    }
+    if (password.length < 6) {
+      Alert.alert("비밀번호가 너무 짧아요.", "6자 이상 입력해 주세요.");
       return;
     }
     if (password !== passwordCheck) {
       Alert.alert("비밀번호가 서로 달라요.", "비밀번호 확인을 다시 입력해 주세요.");
       return;
     }
-    // TODO(백엔드): Firebase 회원가입 연결
-    router.push("/consent");
+    if (loading) return;
+    setLoading(true);
+    try {
+      // 계정 생성 + users/{uid}에 닉네임·가입일 저장 (가입하면 자동으로 로그인 상태)
+      await signUp(email, password, nickname);
+      // replace: 동의 화면에서 뒤로가기 했을 때 회원가입 화면으로 돌아오지 않게
+      router.replace("/consent");
+    } catch (e) {
+      Alert.alert("회원가입 실패", toKoreanError(e));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -58,7 +75,7 @@ export default function SignupScreen() {
               secureTextEntry
             />
           </View>
-          <AppButton label="다음" onPress={handleNext} style={{ marginTop: "auto" }} />
+          <AppButton label={loading ? "가입 중..." : "다음"} onPress={handleNext} style={{ marginTop: "auto" }} />
         </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
