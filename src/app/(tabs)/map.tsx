@@ -1,11 +1,26 @@
 // [11] 지도 탐색
 // 카카오맵(WebView) 위에 기관 마커를 띄우고, 마커를 누르면 아래 카드가 바뀌어요.
+// 오른쪽 위 버튼을 누르면 내 현재 위치를 표시하고 그쪽으로 지도를 옮겨요.
 import { Ionicons } from "@expo/vector-icons";
+import * as Location from "expo-location";
 import { router } from "expo-router";
-import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { AppButton, Chip, Screen } from "../../components";
-import KakaoMap, { type MapMarker } from "../../components/KakaoMap";
+import KakaoMap, {
+  type FocusRequest,
+  type LatLng,
+  type MapMarker,
+} from "../../components/KakaoMap";
 import { PLACE_TYPES } from "../../constants/places";
 import { colors, fontSize, radius } from "../../constants/theme";
 import type { Place } from "../../data/types";
@@ -32,6 +47,48 @@ export default function MapScreen() {
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(places[0]?.id ?? null);
+  const [myLocation, setMyLocation] = useState<LatLng | null>(null);
+  const [focus, setFocus] = useState<FocusRequest | null>(null);
+  const [locating, setLocating] = useState(false);
+
+  // 화면을 열 때, 이미 위치 권한을 허용한 상태면 조용히 내 위치를 표시해요 (권한 창은 안 띄움)
+  useEffect(() => {
+    (async () => {
+      try {
+        const { status } = await Location.getForegroundPermissionsAsync();
+        if (status !== "granted") return;
+        const pos = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        setMyLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      } catch {
+        // 위치를 못 가져와도 지도는 그대로 보여요
+      }
+    })();
+  }, []);
+
+  // 내 위치 버튼: 권한을 묻고, 내 위치로 지도를 옮겨요
+  const goToMyLocation = async () => {
+    setLocating(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert(
+          "위치 권한이 꺼져 있어요",
+          "휴대폰 설정에서 Expo Go의 위치 권한을 허용하면 내 주변 기관을 볼 수 있어요.",
+        );
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      setMyLocation(here);
+      setFocus({ ...here, id: Date.now() });
+    } catch {
+      Alert.alert("내 위치를 찾지 못했어요", "휴대폰의 위치(GPS)가 켜져 있는지 확인해 주세요.");
+    } finally {
+      setLocating(false);
+    }
+  };
 
   const toggleFilter = (f: string) =>
     setFilters((prev) => (prev.includes(f) ? prev.filter((x) => x !== f) : [...prev, f]));
@@ -52,6 +109,8 @@ export default function MapScreen() {
         <KakaoMap
           center={MAP_CENTER}
           markers={visible.map(toMarker)}
+          myLocation={myLocation}
+          focus={focus}
           onMarkerPress={setSelectedId}
         />
       </View>
@@ -82,6 +141,18 @@ export default function MapScreen() {
             />
           ))}
         </ScrollView>
+        <Pressable
+          onPress={goToMyLocation}
+          disabled={locating}
+          style={styles.locateButton}
+          accessibilityLabel="내 위치로 이동"
+        >
+          {locating ? (
+            <ActivityIndicator size="small" color={colors.text} />
+          ) : (
+            <Ionicons name="locate" size={22} color={colors.text} />
+          )}
+        </Pressable>
       </View>
 
       {/* 선택한 기관 카드 */}
@@ -148,6 +219,20 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, fontSize: fontSize.body - 1, color: colors.text },
   filters: { gap: 8, paddingRight: 16 },
+  locateButton: {
+    alignSelf: "flex-end",
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.bg,
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+  },
   card: {
     position: "absolute",
     left: 16,

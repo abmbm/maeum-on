@@ -1,41 +1,55 @@
 // [공통] 카카오맵 컴포넌트
 // 카카오맵 JavaScript API를 react-native-webview 안에 띄워요.
 // 키는 .env 의 EXPO_PUBLIC_KAKAO_JS_KEY 를 사용해요.
-// 카카오 개발자 콘솔에 사이트 도메인 http://localhost 가 등록되어 있어야 지도가 떠요.
-import { useMemo, useState } from "react";
+// 카카오 개발자 콘솔: 카카오맵 사용 설정 ON + 도메인 http://localhost 등록 필요
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 
-export type MapMarker = {
+export type LatLng = { lat: number; lng: number };
+
+export type MapMarker = LatLng & {
   id: string;
   name: string;
-  lat: number; // 위도
-  lng: number; // 경도
 };
 
+// 지도를 특정 위치로 옮기고 싶을 때 사용. id를 바꿔야 같은 위치라도 다시 이동해요.
+export type FocusRequest = LatLng & { id: number };
+
 type Props = {
-  center?: { lat: number; lng: number };
+  center?: LatLng;
   level?: number; // 확대 정도 (숫자가 작을수록 가까이)
   markers?: MapMarker[];
+  myLocation?: LatLng | null; // 내 현재 위치 (점으로 표시)
+  focus?: FocusRequest | null; // 이 위치로 지도 이동
   onMarkerPress?: (id: string) => void;
 };
 
 const KAKAO_JS_KEY = process.env.EXPO_PUBLIC_KAKAO_JS_KEY;
 
 // 기본 중심: 배화여자대학교 근처 (시연 지역 정해지면 바꾸기)
-const DEFAULT_CENTER = { lat: 37.5786, lng: 126.9686 };
+const DEFAULT_CENTER: LatLng = { lat: 37.5786, lng: 126.9686 };
 
-function buildHtml(center: { lat: number; lng: number }, level: number, markers: MapMarker[]) {
+function buildHtml(center: LatLng, level: number, markers: MapMarker[]) {
   return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-  <style>html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; }</style>
+  <style>
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; }
+    .me {
+      width: 14px; height: 14px; border-radius: 50%;
+      background: #222222; border: 3px solid #ffffff;
+      box-shadow: 0 0 0 6px rgba(34, 34, 34, 0.18);
+    }
+  </style>
 </head>
 <body>
   <div id="map"></div>
   <script>
+    var map = null;
+    var meOverlay = null;
     function send(msg) {
       if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg));
     }
@@ -43,6 +57,21 @@ function buildHtml(center: { lat: number; lng: number }, level: number, markers:
     function sdkFailed() {
       send({ type: "error", message: "카카오맵을 불러오지 못했어요. 키와 도메인(http://localhost) 등록을 확인하세요." });
     }
+    // 앱에서 불러 쓰는 함수: 내 위치 점 표시
+    window.setMyLocation = function (lat, lng) {
+      if (!map) return;
+      var pos = new kakao.maps.LatLng(lat, lng);
+      if (!meOverlay) {
+        meOverlay = new kakao.maps.CustomOverlay({ position: pos, content: '<div class="me"></div>', zIndex: 3 });
+        meOverlay.setMap(map);
+      } else {
+        meOverlay.setPosition(pos);
+      }
+    };
+    // 앱에서 불러 쓰는 함수: 지도 이동
+    window.moveTo = function (lat, lng) {
+      if (map) map.panTo(new kakao.maps.LatLng(lat, lng));
+    };
   </script>
   <script
     src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=${KAKAO_JS_KEY}&autoload=false"
@@ -55,7 +84,7 @@ function buildHtml(center: { lat: number; lng: number }, level: number, markers:
       kakao.maps.load(function () {
         var c = ${JSON.stringify(center)};
         var list = ${JSON.stringify(markers)};
-        var map = new kakao.maps.Map(document.getElementById("map"), {
+        map = new kakao.maps.Map(document.getElementById("map"), {
           center: new kakao.maps.LatLng(c.lat, c.lng),
           level: ${level},
         });
@@ -81,8 +110,11 @@ export default function KakaoMap({
   center = DEFAULT_CENTER,
   level = 4,
   markers,
+  myLocation,
+  focus,
   onMarkerPress,
 }: Props) {
+  const webviewRef = useRef<ComponentRef<typeof WebView>>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [errorText, setErrorText] = useState("");
 
@@ -94,6 +126,25 @@ export default function KakaoMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [center.lat, center.lng, level, JSON.stringify(markerList)],
   );
+
+  // 마커가 바뀌면 지도를 새로 그리니까, 다시 준비될 때까지 기다려요
+  useEffect(() => {
+    setStatus("loading");
+  }, [html]);
+
+  // 지도가 준비되면 내 위치 점을 다시 그려요
+  useEffect(() => {
+    if (status !== "ready" || !myLocation) return;
+    webviewRef.current?.injectJavaScript(
+      `window.setMyLocation(${myLocation.lat}, ${myLocation.lng}); true;`,
+    );
+  }, [status, myLocation]);
+
+  // 이동 요청이 오면 지도를 그 위치로 옮겨요
+  useEffect(() => {
+    if (status !== "ready" || !focus) return;
+    webviewRef.current?.injectJavaScript(`window.moveTo(${focus.lat}, ${focus.lng}); true;`);
+  }, [status, focus]);
 
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
@@ -123,6 +174,7 @@ export default function KakaoMap({
   return (
     <View style={styles.container}>
       <WebView
+        ref={webviewRef}
         source={{ html, baseUrl: "http://localhost" }}
         originWhitelist={["*"]}
         javaScriptEnabled
