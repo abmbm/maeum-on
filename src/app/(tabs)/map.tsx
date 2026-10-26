@@ -1,12 +1,12 @@
 // [11] 지도 탐색
-// 지금은 회색 플레이스홀더 위에 마커를 띄워요.
-// TODO(지도 담당): 카카오맵 키를 받으면 MapArea 부분을 WebView 카카오맵으로 교체
+// 카카오맵(WebView) 위에 기관 마커를 띄우고, 마커를 누르면 아래 카드가 바뀌어요.
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { AppButton, Chip, Screen } from "../../components";
-import { PLACE_TYPES, type PlaceType } from "../../constants/places";
+import KakaoMap, { type MapMarker } from "../../components/KakaoMap";
+import { PLACE_TYPES } from "../../constants/places";
 import { colors, fontSize, radius } from "../../constants/theme";
 import type { Place } from "../../data/types";
 import { useAppStore } from "../../store/AppStore";
@@ -14,11 +14,18 @@ import { useAppStore } from "../../store/AppStore";
 const NIGHT = "야간·주말";
 const FILTERS = [...PLACE_TYPES, NIGHT];
 
-const MARKER_ICON: Record<PlaceType, keyof typeof Ionicons.glyphMap> = {
-  정신건강의학과: "medkit",
-  심리상담소: "chatbubbles",
-  정신건강복지센터: "home",
-};
+// 지도 기본 중심: 배화여자대학교 근처 (시연 지역 정해지면 바꾸기)
+const MAP_CENTER = { lat: 37.5786, lng: 126.9686 };
+
+// TODO(백엔드): 지금 예시 데이터에는 위도·경도가 없어서, 회색 지도용 position(x, y)을
+// 중심 근처 좌표로 임시 변환해요. Firestore places에 진짜 위도·경도가 들어오면
+// 이 함수 안에서 p.position 대신 진짜 좌표를 쓰도록 바꾸기.
+const toMarker = (p: Place): MapMarker => ({
+  id: p.id,
+  name: p.name,
+  lat: MAP_CENTER.lat + (0.5 - p.position.y) * 0.02,
+  lng: MAP_CENTER.lng + (p.position.x - 0.5) * 0.02,
+});
 
 export default function MapScreen() {
   const { places, bookmarks, toggleBookmark } = useAppStore();
@@ -42,26 +49,11 @@ export default function MapScreen() {
     <Screen edges={["top"]} style={{ backgroundColor: colors.surfaceStrong }}>
       {/* 지도 영역 */}
       <View style={StyleSheet.absoluteFill}>
-        <View style={styles.mapPlaceholder}>
-          <Text style={styles.mapText}>MAP PLACEHOLDER</Text>
-        </View>
-        {visible.map((p) => {
-          const active = p.id === selectedId;
-          return (
-            <Pressable
-              key={p.id}
-              onPress={() => setSelectedId(p.id)}
-              style={[
-                styles.marker,
-                active && styles.markerActive,
-                { left: `${p.position.x * 100}%`, top: `${p.position.y * 100}%` },
-              ]}
-              accessibilityLabel={p.name}
-            >
-              <Ionicons name={MARKER_ICON[p.type]} size={active ? 18 : 14} color={colors.onPrimary} />
-            </Pressable>
-          );
-        })}
+        <KakaoMap
+          center={MAP_CENTER}
+          markers={visible.map(toMarker)}
+          onMarkerPress={setSelectedId}
+        />
       </View>
 
       {/* 검색 + 필터 */}
@@ -76,9 +68,18 @@ export default function MapScreen() {
             onChangeText={setQuery}
           />
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filters}
+        >
           {FILTERS.map((f) => (
-            <Chip key={f} label={f} selected={filters.includes(f)} onPress={() => toggleFilter(f)} />
+            <Chip
+              key={f}
+              label={f}
+              selected={filters.includes(f)}
+              onPress={() => toggleFilter(f)}
+            />
           ))}
         </ScrollView>
       </View>
@@ -96,7 +97,11 @@ export default function MapScreen() {
               </View>
               <Text style={styles.cardName}>{selected.name}</Text>
             </View>
-            <Pressable onPress={() => toggleBookmark(selected.id)} hitSlop={10} accessibilityLabel="즐겨찾기">
+            <Pressable
+              onPress={() => toggleBookmark(selected.id)}
+              hitSlop={10}
+              accessibilityLabel="즐겨찾기"
+            >
               <Ionicons
                 name={bookmarks.includes(selected.id) ? "bookmark" : "bookmark-outline"}
                 size={22}
@@ -126,29 +131,6 @@ export default function MapScreen() {
 }
 
 const styles = StyleSheet.create({
-  mapPlaceholder: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceStrong },
-  mapText: { fontSize: fontSize.small, fontWeight: "700", color: colors.textMuted, letterSpacing: 1 },
-  marker: {
-    position: "absolute",
-    width: 32,
-    height: 32,
-    marginLeft: -16,
-    marginTop: -16,
-    borderRadius: 16,
-    backgroundColor: colors.textSub,
-    borderWidth: 2,
-    borderColor: colors.bg,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  markerActive: {
-    width: 42,
-    height: 42,
-    marginLeft: -21,
-    marginTop: -21,
-    borderRadius: 21,
-    backgroundColor: colors.primary,
-  },
   top: { paddingHorizontal: 16, paddingTop: 8, gap: 10 },
   search: {
     flexDirection: "row",
@@ -183,12 +165,22 @@ const styles = StyleSheet.create({
   },
   cardHead: { flexDirection: "row", alignItems: "flex-start" },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  typeBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: colors.surface },
+  typeBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    backgroundColor: colors.surface,
+  },
   typeText: { fontSize: fontSize.tiny, color: colors.textSub, fontWeight: "600" },
   distance: { fontSize: fontSize.tiny + 1, color: colors.textMuted },
   cardName: { fontSize: fontSize.h2 + 1, fontWeight: "800", color: colors.text },
   tagRow: { flexDirection: "row", gap: 6 },
-  tag: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.full, backgroundColor: colors.surface },
+  tag: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+    backgroundColor: colors.surface,
+  },
   tagText: { fontSize: fontSize.tiny + 1, color: colors.textSub },
   emptyText: { fontSize: fontSize.small, color: colors.textSub, textAlign: "center" },
 });
