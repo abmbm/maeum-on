@@ -14,14 +14,30 @@ import {
 } from "react-native";
 import { AppButton, Screen, TextField } from "../components";
 import { colors, fontSize } from "../constants/theme";
-
+import { getMyProfile, logIn, toKoreanError } from "../services/auth";
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  const handleLogin = () => {
-    // TODO(백엔드): Firebase 이메일 로그인 연결
-    router.replace("/home");
+    const [loading, setLoading] = useState(false);
+
+  const handleLogin = async () => {
+    if (!email.trim() || !password) {
+      Alert.alert("로그인", "이메일과 비밀번호를 입력해 주세요.");
+      return;
+    }
+    if (loading) return;
+    setLoading(true);
+    try {
+      await logIn(email, password);
+      // 민감정보 동의를 안 했으면 동의 화면으로, 했으면 홈으로
+      const profile = await getMyProfile();
+      router.replace(profile?.consent ? "/home" : "/consent");
+    } catch (e) {
+      Alert.alert("로그인 실패", toKoreanError(e));
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSocial = (name: string) => Alert.alert(`${name} 로그인`, "준비 중인 기능이에요.");
@@ -51,7 +67,7 @@ export default function LoginScreen() {
               onChangeText={setPassword}
               secureTextEntry
             />
-            <AppButton label="로그인" onPress={handleLogin} style={{ marginTop: 8 }} />
+           <AppButton label={loading ? "로그인 중..." : "로그인"} onPress={handleLogin} style={{ marginTop: 8 }} />
             <View style={styles.signupRow}>
               <Text style={styles.signupText}>아직 회원이 아니신가요?</Text>
               <Pressable onPress={() => router.push("/signup")} hitSlop={8}>

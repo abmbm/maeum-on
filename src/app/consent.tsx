@@ -2,9 +2,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
 import { AppButton, Screen } from "../components";
 import { colors, fontSize, radius } from "../constants/theme";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { saveConsent, toKoreanError } from "../services/auth";
 
 function CheckRow({ label, checked, onPress }: { label: string; checked: boolean; onPress: () => void }) {
   return (
@@ -21,9 +22,19 @@ export default function ConsentScreen() {
   const [sensitive, setSensitive] = useState(false);
   const [terms, setTerms] = useState(false);
 
-  const handleStart = () => {
-    // TODO(백엔드): 동의 여부를 users 문서에 저장
-    router.replace("/home");
+  const [loading, setLoading] = useState(false);
+
+  const handleStart = async () => {
+    if (loading) return;
+    setLoading(true);
+    try {
+      await saveConsent();
+      router.replace("/home");
+    } catch (e) {
+      Alert.alert("저장 실패", toKoreanError(e));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -42,14 +53,18 @@ export default function ConsentScreen() {
 
         <View style={styles.box}>
           <Text style={styles.boxText}>
-            사용자의 기록은 암호화되어 안전하게 보관되며, 서비스 제공 목적 외에는 절대 사용되지 않습니다. 기록을
-            시작하시려면 아래 약관에 동의하여 주세요.
+         사용자의 기록은 보안 저장소에 보관되며, 본인만 열람할 수 있도록 보호됩니다. 서비스 제공 목적 외에는 사용되지 않습니다. 기록을 시작하시려면 아래 약관에 동의하여 주세요.
           </Text>
           <CheckRow label="민감정보 수집 및 이용 동의 (필수)" checked={sensitive} onPress={() => setSensitive(!sensitive)} />
           <CheckRow label="서비스 이용약관 동의 (필수)" checked={terms} onPress={() => setTerms(!terms)} />
         </View>
 
-        <AppButton label="시작하기" onPress={handleStart} disabled={!sensitive || !terms} style={{ marginTop: "auto" }} />
+       <AppButton
+  label={loading ? "저장 중..." : "시작하기"}
+  onPress={handleStart}
+  disabled={!sensitive || !terms || loading}
+  style={{ marginTop: "auto" }}
+/>
       </View>
     </Screen>
   );
