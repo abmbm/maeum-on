@@ -1,21 +1,20 @@
-// 앱 전체에서 공유하는 데이터 저장소 (임시)
-// 지금은 앱 메모리에만 저장돼서, 앱을 껐다 켜면 예시 데이터로 돌아가요.
-// 백엔드 담당이 Firebase 함수를 만들면 이 파일 안의 함수만 바꿔 끼우면 돼요.
+// 앱 전체에서 공유하는 데이터 저장소
+// - 닉네임, 감정 일기: Firebase(Firestore)에 저장 ✅
+// - 상담 기록, 후기, 즐겨찾기, 기관: 아직 예시 데이터 (앱을 껐다 켜면 처음으로 돌아가요)
+// 화면들은 useAppStore()만 쓰기 때문에, 이 파일 안쪽만 바꾸면 화면은 그대로 진짜 데이터를 보여줘요.
 
-import { createContext, useContext, useState, type ReactNode } from "react";
-import {
-  MOCK_COUNSELING,
-  MOCK_DIARIES,
-  MOCK_NICKNAME,
-  MOCK_PLACES,
-  MOCK_REVIEWS,
-} from "../data/mock";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { Alert } from "react-native";
+import { MOCK_COUNSELING, MOCK_PLACES, MOCK_REVIEWS } from "../data/mock";
 import type { CounselingRecord, Diary, Place, Review } from "../data/types";
+import { getMyProfile, watchAuth } from "../services/auth";
+import * as diaryService from "../services/diary";
 import { toDateKey } from "../utils/date";
 
 type AppStore = {
   nickname: string;
   diaries: Diary[];
+  diariesLoading: boolean; // 일기를 처음 불러오는 중인지 (로딩 화면용)
   addDiary: (d: Omit<Diary, "id">) => void;
   updateDiary: (d: Diary) => void;
   deleteDiary: (id: string) => void;
@@ -34,28 +33,72 @@ const AppStoreContext = createContext<AppStore | null>(null);
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
+// 저장 실패 안내 (화면은 기다리지 않고 바로 넘어가니까, 실패하면 알림으로 알려줘요)
+function showSaveError(error: unknown) {
+  console.warn("[일기 저장 실패]", error);
+  Alert.alert("저장하지 못했어요", "인터넷 연결을 확인하고 다시 시도해 주세요.");
+}
+
 export function AppStoreProvider({ children }: { children: ReactNode }) {
-  const [diaries, setDiaries] = useState<Diary[]>(MOCK_DIARIES);
+  const [uid, setUid] = useState<string | null>(null);
+  const [nickname, setNickname] = useState("");
+  const [diaries, setDiaries] = useState<Diary[]>([]);
+  const [diariesLoading, setDiariesLoading] = useState(true);
+
+  // TODO(백엔드): 상담 기록, 후기, 즐겨찾기도 Firebase로 교체 예정
   const [counselingRecords, setCounseling] = useState<CounselingRecord[]>(MOCK_COUNSELING);
   const [reviews, setReviews] = useState<Review[]>(MOCK_REVIEWS);
   const [bookmarks, setBookmarks] = useState<string[]>([]);
 
+  // 로그인한 사람이 바뀌는지 지켜봐요 (로그인·로그아웃)
+  useEffect(() => watchAuth((user) => setUid(user?.uid ?? null)), []);
+
+  // 로그인하면 내 닉네임과 일기를 불러오고, 로그아웃하면 비워요
+  useEffect(() => {
+    if (!uid) {
+      setNickname("");
+      setDiaries([]);
+      setDiariesLoading(false);
+      return;
+    }
+    setDiariesLoading(true);
+    getMyProfile()
+      .then((profile) => setNickname(profile?.nickname ?? ""))
+      .catch((e) => console.warn("[프로필 불러오기 실패]", e));
+    return diaryService.watchMyDiaries(
+      uid,
+      (list) => {
+        setDiaries(list);
+        setDiariesLoading(false);
+      },
+      (e) => {
+        console.warn("[일기 불러오기 실패]", e);
+        setDiariesLoading(false);
+      },
+    );
+  }, [uid]);
+
   const store: AppStore = {
-    nickname: MOCK_NICKNAME,
+    nickname,
     diaries,
-    // 같은 날짜에 이미 기록이 있으면 새 기록으로 바꿔요 (하루에 한 개)
-    addDiary: (d) =>
-      setDiaries((prev) => [{ ...d, id: newId() }, ...prev.filter((x) => x.date !== d.date)]),
-    updateDiary: (d) => setDiaries((prev) => prev.map((x) => (x.id === d.id ? d : x))),
-    deleteDiary: (id) => setDiaries((prev) => prev.filter((x) => x.id !== id)),
+    diariesLoading,
+    // 같은 날짜에 이미 기록이 있으면 새 기록으로 바뀌어요 (하루에 한 개)
+    addDiary: (d) => {
+      diaryService.saveDiary(d).catch(showSaveError);
+    },
+    updateDiary: (d) => {
+      diaryService.updateDiary(d).catch(showSaveError);
+    },
+    deleteDiary: (id) => {
+      diaryService.deleteDiary(id).catch(showSaveError);
+    },
     counselingRecords,
     addCounseling: (r) => {
       const id = newId();
       setCounseling((prev) => [{ ...r, id }, ...prev]);
       return id;
     },
-    updateCounseling: (r) =>
-      setCounseling((prev) => prev.map((x) => (x.id === r.id ? r : x))),
+    updateCounseling: (r) => setCounseling((prev) => prev.map((x) => (x.id === r.id ? r : x))),
     places: MOCK_PLACES,
     getPlace: (id) => MOCK_PLACES.find((p) => p.id === id),
     reviews,
