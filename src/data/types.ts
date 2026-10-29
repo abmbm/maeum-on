@@ -33,7 +33,8 @@ export type Place = {
   nightWeekend: boolean; // 야간·주말 운영 여부
   topTags: string[]; // 대표 성향 태그
   styleStats: { label: string; percent: number }[];
-  position: { x: number; y: number }; // 지도 플레이스홀더 위 마커 위치 (0~1)
+  lat: number; // 위도 (예: 37.5145)
+  lng: number; // 경도 (예: 127.1059)
 };
 
 export type Review = {

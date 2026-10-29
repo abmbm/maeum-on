@@ -29,17 +29,14 @@ import { useAppStore } from "../../store/AppStore";
 const NIGHT = "야간·주말";
 const FILTERS = [...PLACE_TYPES, NIGHT];
 
-// 지도 기본 중심: 배화여자대학교 근처 (시연 지역 정해지면 바꾸기)
-const MAP_CENTER = { lat: 37.5786, lng: 126.9686 };
+// 지도 기본 중심: 시연 지역 송파구 (송파구청 근처)
+const MAP_CENTER = { lat: 37.5145, lng: 127.1059 };
 
-// TODO(백엔드): 지금 예시 데이터에는 위도·경도가 없어서, 회색 지도용 position(x, y)을
-// 중심 근처 좌표로 임시 변환해요. Firestore places에 진짜 위도·경도가 들어오면
-// 이 함수 안에서 p.position 대신 진짜 좌표를 쓰도록 바꾸기.
 const toMarker = (p: Place): MapMarker => ({
   id: p.id,
   name: p.name,
-  lat: MAP_CENTER.lat + (0.5 - p.position.y) * 0.02,
-  lng: MAP_CENTER.lng + (p.position.x - 0.5) * 0.02,
+  lat: p.lat,
+  lng: p.lng,
 });
 
 export default function MapScreen() {
