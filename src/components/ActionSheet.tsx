@@ -13,7 +13,7 @@ type Props = {
   visible: boolean;
   title?: string;
   message?: string;
-  actions: SheetAction[];
+  actions: SheetAction[]; // 비워 두면 "확인" 버튼 하나짜리 안내 창 (cancelLabel="확인")
   cancelLabel?: string;
   onClose: () => void; // 취소, 바깥 누르기, 뒤로가기 제스처 모두 여기로 와요
 };
@@ -45,20 +45,36 @@ export default function ActionSheet({
           {title ? <Text style={styles.title}>{title}</Text> : null}
           {message ? <Text style={styles.message}>{message}</Text> : null}
           <View style={styles.buttons}>
-            {/* 왼쪽: 취소 + 나머지 버튼 / 오른쪽: 대표 버튼 하나 */}
-            <View style={styles.leftGroup}>
-              <Pressable
-                onPress={onClose}
-                style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-                accessibilityRole="button"
-              >
-                <Text style={styles.cancelText}>{cancelLabel}</Text>
-              </Pressable>
-              {leftActions.map((a) => (
-                <ActionButton key={a.label} action={a} />
-              ))}
-            </View>
-            {mainAction ? <ActionButton action={mainAction} /> : null}
+            {actions.length === 0 ? (
+              // 버튼이 하나뿐인 안내 창: 오른쪽에 "확인"만
+              <>
+                <View />
+                <Pressable
+                  onPress={onClose}
+                  style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.actionText}>{cancelLabel}</Text>
+                </Pressable>
+              </>
+            ) : (
+              <>
+                {/* 왼쪽: 취소 + 나머지 버튼 / 오른쪽: 대표 버튼 하나 */}
+                <View style={styles.leftGroup}>
+                  <Pressable
+                    onPress={onClose}
+                    style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.cancelText}>{cancelLabel}</Text>
+                  </Pressable>
+                  {leftActions.map((a) => (
+                    <ActionButton key={a.label} action={a} />
+                  ))}
+                </View>
+                {mainAction ? <ActionButton action={mainAction} /> : null}
+              </>
+            )}
           </View>
         </Pressable>
       </Pressable>
@@ -95,7 +111,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   title: { fontSize: fontSize.body + 2, fontWeight: "800", color: colors.text },
-  message: { fontSize: fontSize.small, lineHeight: 20, color: colors.textSub },
+  message: { fontSize: fontSize.small, lineHeight: 24, color: colors.textSub },
   buttons: {
     flexDirection: "row",
     justifyContent: "space-between",
