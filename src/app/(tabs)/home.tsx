@@ -2,7 +2,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { EmotionIcon, Fab, Screen } from "../../components";
 import { EMOTIONS, getEmotion, type EmotionId } from "../../constants/emotions";
 import { colors, fontSize, radius } from "../../constants/theme";
@@ -25,7 +25,7 @@ function topEmotionOf(diaries: Diary[], year: number, month: number) {
 }
 
 export default function HomeScreen() {
-  const { diaries, nickname } = useAppStore();
+  const { diaries, nickname, diariesLoading } = useAppStore();
   const today = new Date();
   const todayKey = toDateKey(today);
   const [cursor, setCursor] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
@@ -33,6 +33,7 @@ export default function HomeScreen() {
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
   const diaryByDate = new Map(diaries.map((d) => [d.date, d]));
+  const isThisMonth = year === today.getFullYear() && month === today.getMonth();
 
   // 캘린더 칸 만들기 (앞쪽은 지난달 날짜를 흐리게)
   const firstWeekday = new Date(year, month, 1).getDay();
@@ -72,7 +73,10 @@ export default function HomeScreen() {
   return (
     <Screen edges={["top"]}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.greeting}>{nickname}님, 오늘 마음은 어때요?</Text>
+        {/* 닉네임을 불러오기 전에는 "님,"만 덩그러니 보이지 않게 */}
+        <Text style={styles.greeting}>
+          {nickname ? `${nickname}님, 오늘 마음은 어때요?` : "오늘 마음은 어때요?"}
+        </Text>
         <Text style={styles.date}>{formatKoreanFull(today)}</Text>
 
         {/* 월 이동 */}
@@ -146,8 +150,16 @@ export default function HomeScreen() {
 
         {/* 이번 달 요약 */}
         <View style={styles.summary}>
-          <Text style={styles.summaryTitle}>이번 달 가장 많이 느낀 감정</Text>
-          {top ? (
+          <Text style={styles.summaryTitle}>
+            {isThisMonth ? "이번 달" : `${month + 1}월`} 가장 많이 느낀 감정
+          </Text>
+          {diariesLoading ? (
+            // 기록을 불러오는 동안 "기록이 없어요"가 잠깐 보이지 않게
+            <View style={styles.summaryRow}>
+              <ActivityIndicator color={colors.textSub} />
+              <Text style={styles.summarySub}>기록을 불러오는 중이에요…</Text>
+            </View>
+          ) : top ? (
             <View style={styles.summaryRow}>
               <View style={styles.summaryIcon}>
                 <EmotionIcon id={top.id} size={26} color={colors.text} />
@@ -160,9 +172,22 @@ export default function HomeScreen() {
               </View>
             </View>
           ) : (
-            <Text style={styles.summarySub}>
-              이번 달 기록이 아직 없어요. 오늘의 마음부터 남겨 보세요.
-            </Text>
+            <View style={styles.emptyBox}>
+              <Text style={styles.summarySub}>
+                {isThisMonth
+                  ? "이번 달 기록이 아직 없어요.\n오늘의 마음부터 남겨 보세요."
+                  : `${month + 1}월에는 남긴 기록이 없어요.`}
+              </Text>
+              {isThisMonth && (
+                <Pressable
+                  onPress={() => router.push("/diary/new")}
+                  style={({ pressed }) => [styles.emptyButton, pressed && { opacity: 0.6 }]}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.emptyButtonText}>오늘 기록하기</Text>
+                </Pressable>
+              )}
+            </View>
           )}
         </View>
       </ScrollView>
@@ -219,5 +244,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   summaryMain: { fontSize: fontSize.body + 1, fontWeight: "800", color: colors.text },
-  summarySub: { fontSize: fontSize.small, color: colors.textSub, marginTop: 2 },
+  summarySub: { fontSize: fontSize.small, lineHeight: 20, color: colors.textSub, marginTop: 2 },
+  emptyBox: { gap: 12, alignItems: "flex-start" },
+  emptyButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: radius.full,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  emptyButtonText: { fontSize: fontSize.small, fontWeight: "700", color: colors.text },
 });

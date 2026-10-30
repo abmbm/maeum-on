@@ -3,6 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Fab, Screen } from "../../components";
+import EmptyState from "../../components/EmptyState";
 import { colors, fontSize, radius } from "../../constants/theme";
 import { useAppStore } from "../../store/AppStore";
 import { formatDot, fromDateKey } from "../../utils/date";
@@ -29,11 +30,17 @@ export default function RecordsScreen() {
 
         <View style={styles.listHead}>
           <Text style={styles.listTitle}>모든 기록</Text>
-          <Text style={styles.listSort}>최근순</Text>
+          {sorted.length > 0 && <Text style={styles.listSort}>최근순</Text>}
         </View>
 
         {sorted.length === 0 ? (
-          <Text style={styles.empty}>아직 상담 기록이 없어요. + 버튼으로 첫 상담을 기록해 보세요.</Text>
+          <EmptyState
+            icon="chatbubbles-outline"
+            title="아직 상담 기록이 없어요"
+            message={"상담에서 들은 말이나 느낀 점을 남겨 두면\n다음 상담 준비가 쉬워져요."}
+            actionLabel="첫 상담 기록하기"
+            onAction={() => router.push("/counseling/new")}
+          />
         ) : (
           sorted.map((r) => (
             <Pressable
@@ -43,9 +50,11 @@ export default function RecordsScreen() {
             >
               <View style={{ flex: 1, gap: 6 }}>
                 <Text style={styles.cardDate}>{formatDot(fromDateKey(r.date))}</Text>
-                <Text style={styles.cardPlace}>{getPlace(r.placeId)?.name ?? "기관 정보 없음"}</Text>
+                <Text style={styles.cardPlace}>
+                  {getPlace(r.placeId)?.name ?? "기관 정보 없음"}
+                </Text>
                 <Text style={styles.cardInsight} numberOfLines={1}>
-                  “{r.insight}”
+                  {r.insight ? `“${r.insight}”` : "적어 둔 인사이트가 없어요"}
                 </Text>
               </View>
               <View style={styles.cardIcon}>
@@ -81,10 +90,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  listHead: { flexDirection: "row", justifyContent: "space-between", marginTop: 28, marginBottom: 12 },
+  listHead: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 28,
+    marginBottom: 12,
+  },
   listTitle: { fontSize: fontSize.small, color: colors.textSub, fontWeight: "600" },
   listSort: { fontSize: fontSize.tiny + 1, color: colors.textMuted },
-  empty: { fontSize: fontSize.small, color: colors.textSub, marginTop: 20, textAlign: "center" },
   card: {
     flexDirection: "row",
     padding: 18,
