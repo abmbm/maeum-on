@@ -3,7 +3,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { AppButton, Header, Screen, TextField } from "../../components";
+import ActionSheet from "../../components/ActionSheet";
 import DatePickerField from "../../components/DatePickerField";
 import { colors, fontSize, radius } from "../../constants/theme";
 import { useAppStore } from "../../store/AppStore";
@@ -28,31 +28,35 @@ export default function CounselingEditScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [insight, setInsight] = useState(existing?.insight ?? "");
   const [nextTopics, setNextTopics] = useState(existing?.nextTopics ?? "");
+  // 안내 창: 기관 미선택 / 저장 후 후기 권유
+  const [placeAlertOpen, setPlaceAlertOpen] = useState(false);
+  const [reviewAskOpen, setReviewAskOpen] = useState(false);
 
   const handleSave = () => {
     if (!placeId) {
-      Alert.alert("방문 기관을 선택해 주세요.");
+      setPlaceAlertOpen(true);
       return;
     }
     const dateKey = toDateKey(date);
-    // TODO(백엔드): Firebase에 저장
     if (existing) {
       updateCounseling({ ...existing, date: dateKey, placeId, insight, nextTopics });
       router.back();
       return;
     }
     addCounseling({ date: dateKey, placeId, insight, nextTopics });
-    Alert.alert(
-      "이 상담이 나와 잘 맞았나요?",
-      "진료 스타일 후기를 남기면 다른 사람이 나에게 맞는 전문가를 찾는 데 도움이 돼요.",
-      [
-        { text: "나중에", style: "cancel", onPress: () => router.back() },
-        {
-          text: "후기 남기기",
-          onPress: () => router.replace({ pathname: "/review/new", params: { placeId } }),
-        },
-      ],
-    );
+    // 새 기록이면 후기 남기기를 권해요 (기록이 탐색으로 이어지는 흐름)
+    setReviewAskOpen(true);
+  };
+
+  const goReview = () => {
+    setReviewAskOpen(false);
+    router.replace({ pathname: "/review/new", params: { placeId: placeId ?? "" } });
+  };
+
+  // "나중에", 옆으로 밀기, 바깥 누르기 → 저장은 이미 됐으니 목록으로 돌아가요
+  const skipReview = () => {
+    setReviewAskOpen(false);
+    router.back();
   };
 
   return (
@@ -124,6 +128,26 @@ export default function CounselingEditScreen() {
           <AppButton label="저장하기" onPress={handleSave} />
         </View>
       </KeyboardAvoidingView>
+
+      {/* 기관을 안 골랐을 때 */}
+      <ActionSheet
+        visible={placeAlertOpen}
+        title="방문 기관을 선택해 주세요"
+        message="어느 곳에서 상담을 받았는지 골라 주세요."
+        actions={[]}
+        cancelLabel="확인"
+        onClose={() => setPlaceAlertOpen(false)}
+      />
+
+      {/* 저장 후 후기 권유 */}
+      <ActionSheet
+        visible={reviewAskOpen}
+        title="이 상담이 나와 잘 맞았나요?"
+        message="진료 스타일 후기를 남기면 다른 사람이 나에게 맞는 전문가를 찾는 데 도움이 돼요."
+        actions={[{ label: "후기 남기기", onPress: goReview }]}
+        cancelLabel="나중에"
+        onClose={skipReview}
+      />
     </Screen>
   );
 }

@@ -95,7 +95,7 @@ export default function ReportScreen() {
                           styles.bar,
                           d
                             ? {
-                                height: (BAR_MAX * d.intensity) / 5,
+                                height: Math.max(4, (BAR_MAX * d.intensity) / 5), // 0점이어도 색은 보이게
                                 backgroundColor: getEmotion(d.emotion).color,
                               }
                             : styles.barEmpty,
