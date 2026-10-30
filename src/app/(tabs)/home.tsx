@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { EmotionIcon, Fab, Screen } from "../../components";
+import MonthPicker from "../../components/MonthPicker";
 import { EMOTIONS, getEmotion, type EmotionId } from "../../constants/emotions";
 import { colors, fontSize, radius } from "../../constants/theme";
 import type { Diary } from "../../data/types";
@@ -29,6 +30,7 @@ export default function HomeScreen() {
   const today = new Date();
   const todayKey = toDateKey(today);
   const [cursor, setCursor] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
 
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
@@ -79,13 +81,31 @@ export default function HomeScreen() {
         </Text>
         <Text style={styles.date}>{formatKoreanFull(today)}</Text>
 
-        {/* 월 이동 */}
+        {/* 월 이동: 글자를 누르면 연·월 고르기 창, 화살표는 한 달씩 */}
         <View style={styles.monthRow}>
-          <Text style={styles.month}>
-            {year !== today.getFullYear() ? `${year}년 ` : ""}
-            {month + 1}월
-          </Text>
+          <Pressable
+            onPress={() => setMonthPickerOpen(true)}
+            style={styles.monthButton}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`${year}년 ${month + 1}월, 눌러서 다른 달 고르기`}
+          >
+            <Text style={styles.month}>
+              {year !== today.getFullYear() ? `${year}년 ` : ""}
+              {month + 1}월
+            </Text>
+            <Ionicons name="chevron-down" size={18} color={colors.textSub} />
+          </Pressable>
           <View style={styles.arrows}>
+            {!isThisMonth && (
+              <Pressable
+                onPress={() => setCursor(new Date(today.getFullYear(), today.getMonth(), 1))}
+                style={styles.todayChip}
+                accessibilityLabel="이번 달로 돌아가기"
+              >
+                <Text style={styles.todayChipText}>이번 달</Text>
+              </Pressable>
+            )}
             <Pressable onPress={() => moveMonth(-1)} hitSlop={10} accessibilityLabel="이전 달">
               <Ionicons name="chevron-back" size={20} color={colors.textSub} />
             </Pressable>
@@ -193,6 +213,17 @@ export default function HomeScreen() {
       </ScrollView>
 
       <Fab label="오늘 기록하기" onPress={() => router.push("/diary/new")} />
+
+      <MonthPicker
+        visible={monthPickerOpen}
+        value={cursor}
+        maxDate={today}
+        onSelect={(y, m) => {
+          setCursor(new Date(y, m, 1));
+          setMonthPickerOpen(false);
+        }}
+        onClose={() => setMonthPickerOpen(false)}
+      />
     </Screen>
   );
 }
@@ -207,8 +238,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 28,
   },
+  monthButton: { flexDirection: "row", alignItems: "center", gap: 4 },
   month: { fontSize: fontSize.h2, fontWeight: "800", color: colors.text },
-  arrows: { flexDirection: "row", gap: 16 },
+  arrows: { flexDirection: "row", alignItems: "center", gap: 16 },
+  todayChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  todayChipText: { fontSize: fontSize.tiny + 1, fontWeight: "700", color: colors.text },
   grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 12 },
   cell: { width: `${100 / 7}%`, height: 46, alignItems: "center", justifyContent: "center" },
   weekday: { fontSize: fontSize.tiny, color: colors.textMuted },
