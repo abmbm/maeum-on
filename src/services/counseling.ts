@@ -2,7 +2,7 @@
 // 상담 기록 관련 함수 모음: users/{uid}/counselingRecords/{recordId} 에 저장해요.
 // 일기와 달리 같은 날 상담이 여러 번 있을 수 있어서, 문서 이름(id)은 Firestore가 자동으로 만들어요.
 
-import { collection, doc, onSnapshot, orderBy, query, setDoc } from "firebase/firestore";
+import { collection, deleteDoc, doc, onSnapshot, orderBy, query, setDoc } from "firebase/firestore";
 import type { CounselingRecord } from "../data/types";
 import { auth, db } from "../lib/firebase";
 
@@ -43,4 +43,9 @@ export function newCounselingId(): string {
 export async function saveCounseling(r: CounselingRecord): Promise<void> {
   const { id, ...data } = r;
   await setDoc(doc(recordsRef(myUid()), id), data);
+}
+
+// 상담 기록 삭제
+export async function deleteCounseling(id: string): Promise<void> {
+  await deleteDoc(doc(recordsRef(myUid()), id));
 }

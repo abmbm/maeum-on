@@ -2,13 +2,14 @@
 // - 닉네임, 감정 일기, 상담 기록: Firebase(Firestore)에 저장 ✅
 // - 기관: Firestore places에서 불러오기 ✅
 // - 후기: Firestore reviews에 저장, 저장할 때 기관 성향 태그 비율도 함께 업데이트 ✅
-// - 즐겨찾기: 아직 메모리에만 저장 (앱을 껐다 켜면 처음으로 돌아가요)
+// - 즐겨찾기: users/{uid} 문서의 bookmarks에 저장 ✅
 // 화면들은 useAppStore()만 쓰기 때문에, 이 파일 안쪽만 바꾸면 화면은 그대로 진짜 데이터를 보여줘요.
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Alert } from "react-native";
 import type { CounselingRecord, Diary, Place, Review } from "../data/types";
 import { getMyProfile, watchAuth } from "../services/auth";
+import * as bookmarkService from "../services/bookmarks";
 import * as counselingService from "../services/counseling";
 import * as diaryService from "../services/diary";
 import * as placesService from "../services/places";
@@ -25,6 +26,7 @@ type AppStore = {
   counselingRecords: CounselingRecord[];
   addCounseling: (r: Omit<CounselingRecord, "id">) => string;
   updateCounseling: (r: CounselingRecord) => void;
+  deleteCounseling: (id: string) => void;
   places: Place[];
   getPlace: (id: string) => Place | undefined;
   reviews: Review[];
@@ -51,11 +53,22 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [places, setPlaces] = useState<Place[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
 
-  // TODO(백엔드): 즐겨찾기도 Firebase로 교체 예정
   const [bookmarks, setBookmarks] = useState<string[]>([]);
 
   // 로그인한 사람이 바뀌는지 지켜봐요 (로그인·로그아웃)
   useEffect(() => watchAuth((user) => setUid(user?.uid ?? null)), []);
+
+  // 로그인하면 내 즐겨찾기를 한 번 불러오고, 로그아웃하면 비워요
+  useEffect(() => {
+    if (!uid) {
+      setBookmarks([]);
+      return;
+    }
+    bookmarkService
+      .getMyBookmarks()
+      .then(setBookmarks)
+      .catch((e) => console.warn("[즐겨찾기 불러오기 실패]", e));
+  }, [uid]);
 
   // 기관 목록은 로그인한 사람만 읽을 수 있어서, 로그인한 뒤 한 번 불러와요
   useEffect(() => {
@@ -75,7 +88,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setReviews([]);
       return;
     }
-    return reviewService.watchReviews(setReviews, (e) => console.warn("[후기 불러오기 실패]", e));
+    return reviewService.watchReviews(uid, setReviews, (e) => console.warn("[후기 불러오기 실패]", e));
   }, [uid]);
 
   // 로그인하면 내 상담 기록을 불러오고, 로그아웃하면 비워요
@@ -138,6 +151,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     updateCounseling: (r) => {
       counselingService.saveCounseling(r).catch(showSaveError);
     },
+    deleteCounseling: (id) => {
+      counselingService.deleteCounseling(id).catch(showSaveError);
+    },
     places,
     getPlace: (id) => places.find((p) => p.id === id),
     reviews,
@@ -155,10 +171,19 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         .catch(showSaveError);
     },
     bookmarks,
-    toggleBookmark: (placeId) =>
-      setBookmarks((prev) =>
-        prev.includes(placeId) ? prev.filter((x) => x !== placeId) : [...prev, placeId],
-      ),
+    // 화면에 먼저 바로 반영하고 저장해요. 저장에 실패하면 원래대로 되돌려요
+    toggleBookmark: (placeId) => {
+      const on = !bookmarks.includes(placeId);
+      const apply = (add: boolean) =>
+        setBookmarks((prev) =>
+          add ? [...prev.filter((x) => x !== placeId), placeId] : prev.filter((x) => x !== placeId),
+        );
+      apply(on);
+      bookmarkService.setBookmark(placeId, on).catch((e) => {
+        apply(!on);
+        showSaveError(e);
+      });
+    },
   };
 
   return <AppStoreContext.Provider value={store}>{children}</AppStoreContext.Provider>;

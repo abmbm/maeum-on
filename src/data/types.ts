@@ -8,7 +8,7 @@ export type Diary = {
   id: string;
   date: string; // "2026-03-10"
   emotion: EmotionId;
-  intensity: number; // 1~5
+  intensity: number; // 0~5 (0.5 단위, 예: 3.5)
   tags: string[];
   memo: string;
   aiSummary?: string; // AI 한 줄 정리 (2단계에서 Gemini로 생성 예정)
@@ -44,4 +44,5 @@ export type Review = {
   comment: string;
   verified: boolean; // 방문 인증 여부
   date: string;
+  mine?: boolean; // 내가 쓴 후기인지 (마이페이지 '내가 쓴 후기'용, 작성자 정보는 화면에 안 보내요)
 };

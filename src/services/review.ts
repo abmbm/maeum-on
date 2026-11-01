@@ -7,7 +7,7 @@ import { collection, doc, onSnapshot, orderBy, query, runTransaction } from "fir
 import type { Place, Review } from "../data/types";
 import { auth, db } from "../lib/firebase";
 
-type ReviewData = Omit<Review, "id">;
+type ReviewData = Omit<Review, "id" | "mine">;
 
 // 기관 문서에 함께 저장하는 통계 (styleStats, topTags는 화면이 쓰는 모양 그대로)
 export type PlaceStats = Pick<Place, "styleStats" | "topTags"> & {
@@ -42,19 +42,21 @@ function toStats(styleCounts: Record<string, number>, reviewCount: number): Plac
 }
 
 // 모든 후기 지켜보기 (최신 날짜 먼저). 돌려받은 함수를 부르면 감시 종료
+// myUid: 지금 로그인한 사람. 후기마다 내가 쓴 것인지(mine)만 알려줘요
 export function watchReviews(
+  myUid: string,
   onChange: (list: Review[]) => void,
   onError?: (error: unknown) => void,
 ): () => void {
   const q = query(reviewsRef, orderBy("date", "desc"));
   return onSnapshot(
     q,
-    // uid는 보안 규칙용이라 화면에는 넘기지 않아요 (익명 후기)
+    // uid는 화면에 넘기지 않고 mine(true/false)으로만 바꿔서 보내요 (익명 후기)
     (snap) =>
       onChange(
         snap.docs.map((s) => {
-          const { uid: _uid, ...data } = s.data() as ReviewData & { uid: string };
-          return { ...data, id: s.id };
+          const { uid, ...data } = s.data() as ReviewData & { uid: string };
+          return { ...data, id: s.id, mine: uid === myUid };
         }),
       ),
     (error) => onError?.(error),
