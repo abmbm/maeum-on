@@ -1,8 +1,10 @@
 // [7] 일기 상세
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AppButton, EmotionIcon, Header, Screen, Stars } from "../../components";
+import ActionSheet from "../../components/ActionSheet";
 import { getEmotion } from "../../constants/emotions";
 import { colors, fontSize, radius } from "../../constants/theme";
 import { useAppStore } from "../../store/AppStore";
@@ -12,6 +14,8 @@ export default function DiaryDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { diaries, deleteDiary } = useAppStore();
   const diary = diaries.find((d) => d.id === id);
+  // 아래에서 올라오는 창: "menu"(기록 관리) / "delete"(삭제 확인) / null(닫힘)
+  const [sheet, setSheet] = useState<"menu" | "delete" | null>(null);
 
   if (!diary) {
     return (
@@ -26,34 +30,23 @@ export default function DiaryDetailScreen() {
 
   const emotion = getEmotion(diary.emotion);
 
-  const goEdit = () => router.push({ pathname: "/diary/new", params: { id: diary.id } });
+  const goEdit = () => {
+    setSheet(null);
+    router.push({ pathname: "/diary/new", params: { id: diary.id } });
+  };
 
-  const confirmDelete = () =>
-    Alert.alert("이 기록을 삭제할까요?", "삭제한 기록은 되돌릴 수 없어요.", [
-      { text: "취소", style: "cancel" },
-      {
-        text: "삭제",
-        style: "destructive",
-        onPress: () => {
-          deleteDiary(diary.id); // TODO(백엔드): Firebase에서 삭제
-          router.back();
-        },
-      },
-    ]);
-
-  const openMenu = () =>
-    Alert.alert("기록 관리", undefined, [
-      { text: "수정", onPress: goEdit },
-      { text: "삭제", style: "destructive", onPress: confirmDelete },
-      { text: "취소", style: "cancel" },
-    ]);
+  const doDelete = () => {
+    setSheet(null);
+    deleteDiary(diary.id);
+    router.back();
+  };
 
   return (
     <Screen>
       <Header
         title={formatKorean(fromDateKey(diary.date))}
         right={
-          <Pressable onPress={openMenu} hitSlop={12} accessibilityLabel="더보기">
+          <Pressable onPress={() => setSheet("menu")} hitSlop={12} accessibilityLabel="더보기">
             <Ionicons name="ellipsis-vertical" size={20} color={colors.text} />
           </Pressable>
         }
@@ -93,9 +86,30 @@ export default function DiaryDetailScreen() {
       </ScrollView>
 
       <View style={styles.bottom}>
-        <AppButton label="삭제" variant="secondary" onPress={confirmDelete} style={{ flex: 1 }} />
+        <AppButton
+          label="삭제"
+          variant="secondary"
+          onPress={() => setSheet("delete")}
+          style={{ flex: 1 }}
+        />
         <AppButton label="수정" onPress={goEdit} style={{ flex: 1 }} />
       </View>
+
+      {/* 기록 관리 / 삭제 확인 창 (옆으로 밀거나 바깥을 누르면 닫혀요) */}
+      <ActionSheet
+        visible={sheet !== null}
+        title={sheet === "delete" ? "이 기록을 삭제할까요?" : "기록 관리"}
+        message={sheet === "delete" ? "삭제한 기록은 되돌릴 수 없어요." : undefined}
+        actions={
+          sheet === "delete"
+            ? [{ label: "삭제", destructive: true, onPress: doDelete }]
+            : [
+                { label: "수정", onPress: goEdit },
+                { label: "삭제", destructive: true, onPress: () => setSheet("delete") },
+              ]
+        }
+        onClose={() => setSheet(null)}
+      />
     </Screen>
   );
 }

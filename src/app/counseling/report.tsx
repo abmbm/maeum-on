@@ -11,6 +11,7 @@ import { daysAgo, formatDot, fromDateKey } from "../../utils/date";
 
 const DAYS = 14;
 const BAR_MAX = 110;
+const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 
 function mostFrequent<T>(items: T[]): { value: T; count: number } | null {
   const counts = new Map<T, number>();
@@ -23,7 +24,7 @@ function mostFrequent<T>(items: T[]): { value: T; count: number } | null {
 }
 
 export default function ReportScreen() {
-  const { diaries, counselingRecords } = useAppStore();
+  const { diaries, counselingRecords, getPlace } = useAppStore();
 
   // 최근 14일 날짜 목록 (오래된 날 → 오늘)
   const days = Array.from({ length: DAYS }, (_, i) => daysAgo(DAYS - 1 - i));
@@ -34,16 +35,24 @@ export default function ReportScreen() {
 
   const topEmotion = mostFrequent<EmotionId>(recent.map((d) => d.emotion));
   const topTag = mostFrequent<string>(recent.flatMap((d) => d.tags));
+  const avgIntensity =
+    recent.length > 0 ? recent.reduce((sum, d) => sum + d.intensity, 0) / recent.length : 0;
   const lastCounseling = [...counselingRecords].sort((a, b) => b.date.localeCompare(a.date))[0];
 
   const rangeText = `최근 2주 (${formatDot(fromDateKey(start))} ~ ${formatDot(fromDateKey(end))})`;
 
-  const handleShare = () =>
+  // 공유 문장: 실제 기록 요약 + (예시) 이야기해 볼 것
+  const handleShare = () => {
+    const summary = topEmotion
+      ? `기록한 날: ${recent.length}일 / 주요 감정: ${getEmotion(topEmotion.value).label} ${topEmotion.count}회` +
+        (topTag ? ` / 주요 활동: ${topTag.value}` : "")
+      : "최근 2주 기록이 없어요.";
     Share.share({
-      message: `[마음온 상담 준비 리포트]\n${rangeText}\n\n이번 상담에서 이야기해 볼 것\n${MOCK_REPORT_SUGGESTIONS.map(
+      message: `[마음온 상담 준비 리포트]\n${rangeText}\n${summary}\n\n이번 상담에서 이야기해 볼 것 (예시)\n${MOCK_REPORT_SUGGESTIONS.map(
         (s, i) => `${i + 1}. ${s}`,
       ).join("\n")}`,
     });
+  };
 
   return (
     <Screen>
@@ -59,31 +68,62 @@ export default function ReportScreen() {
         <Text style={styles.range}>{rangeText}</Text>
 
         {/* 감정 변화 추이 */}
-        <Text style={styles.section}>감정 변화 추이</Text>
+        <View style={styles.sectionRow}>
+          <Text style={[styles.section, styles.inRow]}>감정 변화 추이</Text>
+          <Text style={styles.sectionMeta}>
+            14일 중 <Text style={styles.sectionMetaStrong}>{recent.length}일</Text> 기록
+          </Text>
+        </View>
         <View style={styles.chart}>
-          <View style={styles.bars}>
-            {days.map((key) => {
-              const d = byDate.get(key);
-              return (
-                <View key={key} style={styles.barCol}>
-                  <View
-                    style={[
-                      styles.bar,
-                      d
-                        ? { height: (BAR_MAX * d.intensity) / 5, backgroundColor: getEmotion(d.emotion).color }
-                        : styles.barEmpty,
-                    ]}
-                  />
-                  <Text style={styles.barLabel}>{fromDateKey(key).getDate()}</Text>
-                </View>
-              );
-            })}
-          </View>
-          <Text style={styles.chartHint}>막대 높이는 감정 강도, 색은 감정 종류예요.</Text>
+          {recent.length === 0 ? (
+            <View style={styles.chartEmpty}>
+              <Text style={styles.chartEmptyText}>최근 2주 동안 남긴 감정 기록이 없어요.</Text>
+              <Text style={styles.chartHint}>홈에서 기록을 남기면 여기에 그래프로 정리돼요.</Text>
+            </View>
+          ) : (
+            <>
+              <View style={styles.bars}>
+                {days.map((key) => {
+                  const d = byDate.get(key);
+                  const date = fromDateKey(key);
+                  const isToday = key === end;
+                  return (
+                    <View key={key} style={styles.barCol}>
+                      {d ? <Text style={styles.barValue}>{d.intensity}</Text> : null}
+                      <View
+                        style={[
+                          styles.bar,
+                          d
+                            ? {
+                                height: Math.max(4, (BAR_MAX * d.intensity) / 5), // 0점이어도 색은 보이게
+                                backgroundColor: getEmotion(d.emotion).color,
+                              }
+                            : styles.barEmpty,
+                        ]}
+                        accessibilityLabel={
+                          d
+                            ? `${date.getMonth() + 1}월 ${date.getDate()}일 ${getEmotion(d.emotion).label}, 강도 ${d.intensity}`
+                            : `${date.getMonth() + 1}월 ${date.getDate()}일 기록 없음`
+                        }
+                      />
+                      <Text style={[styles.barLabel, isToday && styles.barLabelToday]}>
+                        {isToday ? "오늘" : date.getDate()}
+                      </Text>
+                      <Text style={styles.barWeek}>{WEEK[date.getDay()]}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+              <Text style={styles.chartHint}>
+                막대 높이와 숫자는 감정 강도(1~5), 색은 감정 종류예요. 회색 짧은 막대는 기록이 없는
+                날이에요.
+              </Text>
+            </>
+          )}
         </View>
 
-        {/* 가장 많이 기록된 기록 */}
-        <Text style={styles.section}>가장 많이 기록된 기록</Text>
+        {/* 가장 많이 기록된 것 */}
+        <Text style={styles.section}>가장 많이 기록된 것</Text>
         <View style={styles.statRow}>
           <View style={styles.statCard}>
             <Text style={styles.statLabel}>주요 감정</Text>
@@ -103,22 +143,40 @@ export default function ReportScreen() {
             {topTag ? (
               <View style={styles.statValueRow}>
                 <Ionicons name="pricetag-outline" size={16} color={colors.text} />
-                <Text style={styles.statValue}>{topTag.value}</Text>
+                <Text style={styles.statValue}>
+                  {topTag.value} ({topTag.count}회)
+                </Text>
               </View>
             ) : (
               <Text style={styles.statNone}>기록 없음</Text>
             )}
           </View>
         </View>
+        {recent.length > 0 && (
+          <View style={styles.avgCard}>
+            <Text style={styles.statLabel}>평균 감정 강도</Text>
+            <Text style={styles.statValue}>{avgIntensity.toFixed(1)} / 5</Text>
+          </View>
+        )}
 
-        {/* 이번 상담에서 이야기해 볼 것 */}
-        <Text style={styles.section}>이번 상담에서 이야기해 볼 것</Text>
+        {/* 이번 상담에서 이야기해 볼 것 (지금은 예시 문장) */}
+        <View style={styles.sectionRow}>
+          <Text style={[styles.section, styles.inRow]}>이번 상담에서 이야기해 볼 것</Text>
+          <View style={styles.sampleBadge}>
+            <Text style={styles.sampleBadgeText}>예시</Text>
+          </View>
+        </View>
+        <Text style={styles.sampleNote}>
+          지금은 예시 문장이에요. 2단계에서 내 기록을 바탕으로 AI가 만들어 줄 예정이에요.
+        </Text>
         {MOCK_REPORT_SUGGESTIONS.map((text, i) => (
           <View key={text} style={[styles.suggestion, i === 0 && styles.suggestionFirst]}>
             <View style={[styles.num, i === 0 && styles.numFirst]}>
               <Text style={[styles.numText, i === 0 && { color: colors.text }]}>{i + 1}</Text>
             </View>
-            <Text style={[styles.suggestionText, i === 0 && { color: colors.onPrimary }]}>{text}</Text>
+            <Text style={[styles.suggestionText, i === 0 && { color: colors.onPrimary }]}>
+              {text}
+            </Text>
           </View>
         ))}
 
@@ -127,7 +185,12 @@ export default function ReportScreen() {
           <>
             <Text style={styles.section}>지난 상담 때 적어둔 것</Text>
             <View style={styles.memoBox}>
-              <Text style={styles.memoDate}>{formatDot(fromDateKey(lastCounseling.date))}</Text>
+              <Text style={styles.memoDate}>
+                {formatDot(fromDateKey(lastCounseling.date))}
+                {getPlace(lastCounseling.placeId)
+                  ? ` · ${getPlace(lastCounseling.placeId)?.name}`
+                  : ""}
+              </Text>
               <Text style={styles.memoText}>{lastCounseling.nextTopics}</Text>
             </View>
           </>
@@ -140,20 +203,72 @@ export default function ReportScreen() {
 const styles = StyleSheet.create({
   container: { paddingHorizontal: 20, paddingBottom: 32 },
   range: { fontSize: fontSize.small, color: colors.textSub },
-  section: { fontSize: fontSize.body, fontWeight: "700", color: colors.text, marginTop: 28, marginBottom: 12 },
+  sectionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 28,
+    marginBottom: 12,
+  },
+  section: {
+    fontSize: fontSize.body,
+    fontWeight: "700",
+    color: colors.text,
+    marginTop: 28,
+    marginBottom: 12,
+  },
+  inRow: { marginTop: 0, marginBottom: 0 },
+  sectionMeta: { fontSize: fontSize.tiny + 1, color: colors.textMuted },
+  sectionMetaStrong: { fontWeight: "800", color: colors.text },
   chart: { padding: 16, borderRadius: radius.lg, backgroundColor: colors.surface, gap: 12 },
-  bars: { flexDirection: "row", alignItems: "flex-end", height: BAR_MAX + 20, gap: 4 },
-  barCol: { flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 4 },
+  chartEmpty: { paddingVertical: 24, alignItems: "center", gap: 6 },
+  chartEmptyText: { fontSize: fontSize.small, fontWeight: "700", color: colors.textSub },
+  bars: { flexDirection: "row", alignItems: "flex-end", height: BAR_MAX + 48, gap: 4 },
+  barCol: { flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 3 },
   bar: { width: "100%", borderRadius: 4 },
   barEmpty: { height: 4, backgroundColor: colors.surfaceStrong },
+  barValue: { fontSize: 9, fontWeight: "700", color: colors.textSub },
   barLabel: { fontSize: 9, color: colors.textMuted },
-  chartHint: { fontSize: fontSize.tiny, color: colors.textMuted },
+  barLabelToday: { fontWeight: "800", color: colors.text },
+  barWeek: { fontSize: 8, color: colors.textMuted },
+  chartHint: { fontSize: fontSize.tiny, lineHeight: 16, color: colors.textMuted },
   statRow: { flexDirection: "row", gap: 10 },
-  statCard: { flex: 1, padding: 16, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, gap: 8 },
+  statCard: {
+    flex: 1,
+    padding: 16,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 8,
+  },
+  avgCard: {
+    marginTop: 10,
+    padding: 16,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
   statLabel: { fontSize: fontSize.tiny + 1, color: colors.textMuted },
   statValueRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   statValue: { fontSize: fontSize.small + 1, fontWeight: "800", color: colors.text },
   statNone: { fontSize: fontSize.small, color: colors.textMuted },
+  sampleBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  sampleBadgeText: { fontSize: fontSize.tiny, fontWeight: "700", color: colors.textSub },
+  sampleNote: {
+    fontSize: fontSize.tiny + 1,
+    lineHeight: 18,
+    color: colors.textMuted,
+    marginBottom: 12,
+  },
   suggestion: {
     flexDirection: "row",
     gap: 12,
@@ -175,7 +290,13 @@ const styles = StyleSheet.create({
   numFirst: { backgroundColor: colors.onPrimary },
   numText: { fontSize: fontSize.tiny, fontWeight: "800", color: colors.textSub },
   suggestionText: { flex: 1, fontSize: fontSize.small, lineHeight: 20, color: colors.text },
-  memoBox: { padding: 16, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, gap: 6 },
+  memoBox: {
+    padding: 16,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 6,
+  },
   memoDate: { fontSize: fontSize.tiny + 1, color: colors.textMuted },
   memoText: { fontSize: fontSize.small + 1, color: colors.text, lineHeight: 20 },
 });
