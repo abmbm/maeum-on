@@ -116,7 +116,8 @@ export const MOCK_PLACES: Place[] = [
       { label: "충분히 들어줌", percent: 65 },
       { label: "자세히 설명", percent: 82 },
     ],
-    position: { x: 0.45, y: 0.32 },
+    lat: 37.5181,
+    lng: 127.1049,
   },
   {
     id: "p2",
@@ -133,7 +134,8 @@ export const MOCK_PLACES: Place[] = [
       { label: "충분히 들어줌", percent: 88 },
       { label: "차분·담백", percent: 61 },
     ],
-    position: { x: 0.22, y: 0.55 },
+    lat: 37.5135,
+    lng: 127.1003,
   },
   {
     id: "p3",
@@ -150,7 +152,8 @@ export const MOCK_PLACES: Place[] = [
       { label: "편안하고 유쾌", percent: 58 },
       { label: "자세히 설명", percent: 69 },
     ],
-    position: { x: 0.68, y: 0.6 },
+    lat: 37.5125,
+    lng: 127.1095,
   },
   {
     id: "p4",
@@ -167,7 +170,8 @@ export const MOCK_PLACES: Place[] = [
       { label: "핵심 위주 효율적", percent: 76 },
       { label: "간결하게 전달", percent: 63 },
     ],
-    position: { x: 0.75, y: 0.25 },
+    lat: 37.5195,
+    lng: 127.1109,
   },
 ];
 

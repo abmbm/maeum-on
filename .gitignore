@@ -33,6 +33,9 @@ yarn-error.*
 # local env files
 .env
 .env*.local
+
+# Firebase 서비스 계정 키 (절대 올리면 안 됨)
+serviceAccountKey.json
 # typescript
 *.tsbuildinfo
 
