@@ -7,8 +7,6 @@ import { colors, fontSize, radius } from "../../constants/theme";
 import { useAppStore } from "../../store/AppStore";
 import { logOut, toKoreanError } from "../../services/auth";
 
-const STREAK_DAYS = 12; // TODO(백엔드): 실제 연속 기록 일수 계산
-
 function MenuRow({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable style={styles.menuRow} onPress={onPress}>
@@ -19,7 +17,7 @@ function MenuRow({ label, onPress }: { label: string; onPress: () => void }) {
 }
 
 export default function MyScreen() {
-  const { nickname, diaries } = useAppStore();
+  const { nickname, diaries, streakDays } = useAppStore();
   const soon = (name: string) => Alert.alert(name, "준비 중인 기능이에요.");
 
   const handleLogout = async () => {
@@ -57,9 +55,9 @@ export default function MyScreen() {
         <View style={styles.streak}>
           <View style={styles.streakHead}>
             <Ionicons name="flame" size={16} color={colors.onPrimary} />
-            <Text style={styles.streakLabel}>꾸준히 기록 중이에요</Text>
+            <Text style={styles.streakLabel}>{streakDays > 0 ? "꾸준히 기록 중이에요" : "오늘의 마음을 남겨 볼까요?"}</Text>
           </View>
-          <Text style={styles.streakMain}>현재 {STREAK_DAYS}일 연속 기록</Text>
+          <Text style={styles.streakMain}>{streakDays > 0 ? `현재 ${streakDays}일 연속 기록` : "새로 시작해요"}</Text>
           <Text style={styles.streakSub}>{nickname}님의 마음을 매일 살피고 있어요. 쉬어가는 날이 있어도 괜찮아요.</Text>
         </View>
 
@@ -74,8 +72,8 @@ export default function MyScreen() {
 
         <Text style={styles.group}>앱 설정</Text>
         <MenuRow label="기록 알림 설정" onPress={() => soon("기록 알림 설정")} />
-        <MenuRow label="즐겨찾기한 기관" onPress={() => soon("즐겨찾기한 기관")} />
-        <MenuRow label="내가 쓴 후기" onPress={() => soon("내가 쓴 후기")} />
+        <MenuRow label="즐겨찾기한 기관" onPress={() => router.push("/mypage/bookmarks")} />
+        <MenuRow label="내가 쓴 후기" onPress={() => router.push("/mypage/reviews")} />
         <MenuRow label="앱 잠금 설정" onPress={() => soon("앱 잠금 설정")} />
 
         <Text style={styles.group}>계정</Text>

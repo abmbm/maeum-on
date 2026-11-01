@@ -14,12 +14,13 @@ import * as counselingService from "../services/counseling";
 import * as diaryService from "../services/diary";
 import * as placesService from "../services/places";
 import * as reviewService from "../services/review";
-import { toDateKey } from "../utils/date";
+import { daysAgo, toDateKey } from "../utils/date";
 
 type AppStore = {
   nickname: string;
   diaries: Diary[];
   diariesLoading: boolean; // 일기를 처음 불러오는 중인지 (로딩 화면용)
+  streakDays: number; // 연속 기록 일수 (마이페이지용)
   addDiary: (d: Omit<Diary, "id">) => void;
   updateDiary: (d: Diary) => void;
   deleteDiary: (id: string) => void;
@@ -36,6 +37,16 @@ type AppStore = {
 };
 
 const AppStoreContext = createContext<AppStore | null>(null);
+
+// 연속 기록 일수: 오늘(또는 아직 오늘 기록 전이면 어제)부터 거꾸로, 기록이 끊기지 않은 날 수
+// 오늘 아직 안 썼다고 바로 0이 되면 아쉬우니까, 어제까지 이어졌으면 그대로 세요
+function countStreak(diaries: Diary[]): number {
+  const days = new Set(diaries.map((d) => d.date));
+  const start = days.has(daysAgo(0)) ? 0 : 1;
+  let count = 0;
+  while (days.has(daysAgo(start + count))) count++;
+  return count;
+}
 
 // 저장 실패 안내 (화면은 기다리지 않고 바로 넘어가니까, 실패하면 알림으로 알려줘요)
 function showSaveError(error: unknown) {
@@ -131,6 +142,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     nickname,
     diaries,
     diariesLoading,
+    streakDays: countStreak(diaries),
     // 같은 날짜에 이미 기록이 있으면 새 기록으로 바뀌어요 (하루에 한 개)
     addDiary: (d) => {
       diaryService.saveDiary(d).catch(showSaveError);
