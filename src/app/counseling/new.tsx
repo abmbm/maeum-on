@@ -20,7 +20,8 @@ import { fromDateKey, toDateKey } from "../../utils/date";
 
 export default function CounselingEditScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { counselingRecords, places, getPlace, addCounseling, updateCounseling } = useAppStore();
+  const { counselingRecords, places, getPlace, addCounseling, updateCounseling, deleteCounseling } =
+    useAppStore();
   const existing = id ? counselingRecords.find((r) => r.id === id) : undefined;
 
   const [date, setDate] = useState<Date>(existing ? fromDateKey(existing.date) : new Date());
@@ -31,6 +32,7 @@ export default function CounselingEditScreen() {
   // 안내 창: 기관 미선택 / 저장 후 후기 권유
   const [placeAlertOpen, setPlaceAlertOpen] = useState(false);
   const [reviewAskOpen, setReviewAskOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const handleSave = () => {
     if (!placeId) {
@@ -51,6 +53,14 @@ export default function CounselingEditScreen() {
   const goReview = () => {
     setReviewAskOpen(false);
     router.replace({ pathname: "/review/new", params: { placeId: placeId ?? "" } });
+  };
+
+  // 기존 기록 삭제 (확인 창에서 "삭제"를 눌렀을 때)
+  const doDelete = () => {
+    if (!existing) return;
+    setDeleteOpen(false);
+    deleteCounseling(existing.id);
+    router.back();
   };
 
   // "나중에", 옆으로 밀기, 바깥 누르기 → 저장은 이미 됐으니 목록으로 돌아가요
@@ -125,7 +135,16 @@ export default function CounselingEditScreen() {
           />
         </ScrollView>
         <View style={styles.bottom}>
-          <AppButton label="저장하기" onPress={handleSave} />
+          {/* 기존 기록을 열었을 때만 삭제 버튼이 보여요 */}
+          {existing && (
+            <AppButton
+              label="삭제"
+              variant="secondary"
+              onPress={() => setDeleteOpen(true)}
+              style={{ flex: 1 }}
+            />
+          )}
+          <AppButton label="저장하기" onPress={handleSave} style={{ flex: 1 }} />
         </View>
       </KeyboardAvoidingView>
 
@@ -137,6 +156,15 @@ export default function CounselingEditScreen() {
         actions={[]}
         cancelLabel="확인"
         onClose={() => setPlaceAlertOpen(false)}
+      />
+
+      {/* 삭제 확인 */}
+      <ActionSheet
+        visible={deleteOpen}
+        title="이 상담 기록을 삭제할까요?"
+        message="삭제한 기록은 되돌릴 수 없어요. 이 기록으로 남긴 후기는 그대로 남아요."
+        actions={[{ label: "삭제", destructive: true, onPress: doDelete }]}
+        onClose={() => setDeleteOpen(false)}
       />
 
       {/* 저장 후 후기 권유 */}
@@ -181,6 +209,8 @@ const styles = StyleSheet.create({
   optionName: { fontSize: fontSize.body, color: colors.text, fontWeight: "600" },
   optionType: { fontSize: fontSize.tiny + 1, color: colors.textMuted, marginTop: 2 },
   bottom: {
+    flexDirection: "row",
+    gap: 10,
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderTopWidth: 1,

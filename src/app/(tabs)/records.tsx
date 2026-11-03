@@ -1,9 +1,10 @@
 // [8] 상담 기록 목록
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Fab, Screen } from "../../components";
+import ActionSheet from "../../components/ActionSheet";
 import EmptyState from "../../components/EmptyState";
 import { colors, fontSize, radius } from "../../constants/theme";
 import { useAppStore } from "../../store/AppStore";
@@ -17,8 +18,24 @@ const SORTS: { key: SortKey; label: string }[] = [
 // TODO(추후): 기관별로 폴더처럼 묶어 보기 (기관 이름 제목 + 그 아래 기록들)
 
 export default function RecordsScreen() {
-  const { counselingRecords, getPlace } = useAppStore();
+  const { counselingRecords, getPlace, deleteCounseling } = useAppStore();
   const [sortKey, setSortKey] = useState<SortKey>("recent");
+  // 목록에서 바로 관리: ⋮ 메뉴(수정·삭제) / 길게 누르기(삭제 확인)
+  const [sheet, setSheet] = useState<{ type: "menu" | "delete"; id: string } | null>(null);
+  // 창이 닫히는 동안에도 내용이 바뀌어 보이지 않게 마지막 상태를 기억해요
+  const lastSheet = useRef<{ type: "menu" | "delete"; id: string } | null>(null);
+  if (sheet) lastSheet.current = sheet;
+  const shown = sheet ?? lastSheet.current;
+
+  const goEdit = (id: string) => {
+    setSheet(null);
+    router.push({ pathname: "/counseling/new", params: { id } });
+  };
+
+  const doDelete = (id: string) => {
+    setSheet(null);
+    deleteCounseling(id);
+  };
 
   const sorted = [...counselingRecords].sort((a, b) =>
     sortKey === "oldest" ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
@@ -76,8 +93,11 @@ export default function RecordsScreen() {
           sorted.map((r) => (
             <Pressable
               key={r.id}
-              style={styles.card}
-              onPress={() => router.push({ pathname: "/counseling/new", params: { id: r.id } })}
+              style={({ pressed }) => [styles.card, pressed && { opacity: 0.7 }]}
+              onPress={() => goEdit(r.id)}
+              onLongPress={() => setSheet({ type: "delete", id: r.id })}
+              delayLongPress={400}
+              accessibilityHint="길게 누르면 삭제할 수 있어요"
             >
               <View style={{ flex: 1, gap: 6 }}>
                 <Text style={styles.cardDate}>{formatDot(fromDateKey(r.date))}</Text>
@@ -88,14 +108,46 @@ export default function RecordsScreen() {
                   {r.insight ? `“${r.insight}”` : "적어 둔 인사이트가 없어요"}
                 </Text>
               </View>
-              <View style={styles.cardIcon}>
-                <Ionicons name="document-text-outline" size={16} color={colors.textSub} />
-              </View>
+              {/* ⋮ 버튼: 수정·삭제 메뉴 */}
+              <Pressable
+                onPress={() => setSheet({ type: "menu", id: r.id })}
+                hitSlop={12}
+                style={styles.cardMenu}
+                accessibilityLabel="기록 관리"
+              >
+                <Ionicons name="ellipsis-vertical" size={18} color={colors.textSub} />
+              </Pressable>
             </Pressable>
           ))
         )}
       </ScrollView>
       <Fab label="상담 기록 추가" onPress={() => router.push("/counseling/new")} />
+
+      {/* 기록 관리(⋮) / 삭제 확인(길게 누르기) — 옆으로 밀거나 바깥을 누르면 닫혀요 */}
+      <ActionSheet
+        visible={sheet !== null}
+        title={shown?.type === "delete" ? "이 상담 기록을 삭제할까요?" : "기록 관리"}
+        message={
+          shown?.type === "delete"
+            ? "삭제한 기록은 되돌릴 수 없어요. 이 기록으로 남긴 후기는 그대로 남아요."
+            : undefined
+        }
+        actions={
+          !shown
+            ? []
+            : shown.type === "delete"
+              ? [{ label: "삭제", destructive: true, onPress: () => doDelete(shown.id) }]
+              : [
+                  {
+                    label: "삭제",
+                    destructive: true,
+                    onPress: () => setSheet({ type: "delete", id: shown.id }),
+                  },
+                  { label: "수정", onPress: () => goEdit(shown.id) },
+                ]
+        }
+        onClose={() => setSheet(null)}
+      />
     </Screen>
   );
 }
@@ -146,12 +198,5 @@ const styles = StyleSheet.create({
   cardDate: { fontSize: fontSize.tiny + 1, color: colors.textMuted },
   cardPlace: { fontSize: fontSize.body + 1, fontWeight: "800", color: colors.text },
   cardInsight: { fontSize: fontSize.small, color: colors.textSub },
-  cardIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  cardMenu: { paddingHorizontal: 4, paddingVertical: 2, alignSelf: "flex-start" },
 });
