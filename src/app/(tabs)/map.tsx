@@ -7,7 +7,6 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +15,7 @@ import {
   View,
 } from "react-native";
 import { AppButton, Chip, Screen } from "../../components";
+import ActionSheet from "../../components/ActionSheet";
 import KakaoMap, {
   type FocusRequest,
   type LatLng,
@@ -31,6 +31,8 @@ const FILTERS = [...PLACE_TYPES, NIGHT];
 
 // 지도 기본 중심: 시연 지역 송파구 (송파구청 근처)
 const MAP_CENTER = { lat: 37.5145, lng: 127.1059 };
+// 내 위치에서 이 거리(km) 안에 기관이 하나도 없으면 "시연 지역으로 갈까요?" 안내
+const NEARBY_KM = 5;
 
 const toMarker = (p: Place): MapMarker => ({
   id: p.id,
@@ -39,21 +41,39 @@ const toMarker = (p: Place): MapMarker => ({
   lng: p.lng,
 });
 
+// 두 위치 사이 거리(km)
+function distanceKm(a: LatLng, b: LatLng): number {
+  const R = 6371;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+type Notice = "permission" | "locateFail" | "farAway" | null;
+
 export default function MapScreen() {
   const { places, bookmarks, toggleBookmark } = useAppStore();
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<string[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(places[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [myLocation, setMyLocation] = useState<LatLng | null>(null);
   const [focus, setFocus] = useState<FocusRequest | null>(null);
   const [locating, setLocating] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
 
   // 화면을 열 때, 이미 위치 권한을 허용한 상태면 조용히 내 위치를 표시해요 (권한 창은 안 띄움)
+  // 마지막으로 알던 위치를 먼저 바로 찍고, 새 위치가 오면 바꿔요
   useEffect(() => {
     (async () => {
       try {
         const { status } = await Location.getForegroundPermissionsAsync();
         if (status !== "granted") return;
+        const last = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000 });
+        if (last) setMyLocation({ lat: last.coords.latitude, lng: last.coords.longitude });
         const pos = await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.Balanced,
         });
@@ -64,27 +84,53 @@ export default function MapScreen() {
     })();
   }, []);
 
-  // 내 위치 버튼: 권한을 묻고, 내 위치로 지도를 옮겨요
+  // 주변에 등록된 기관이 없으면 (예: 송파구 밖) 시연 지역으로 갈지 물어봐요
+  const checkNearby = (here: LatLng) => {
+    const hasNearby = places.some((p) => distanceKm(here, { lat: p.lat, lng: p.lng }) <= NEARBY_KM);
+    if (places.length > 0 && !hasNearby) setNotice("farAway");
+  };
+
+  // 내 위치 버튼: 빠른 위치로 먼저 이동 → 정확한 위치가 오면 한 번 더 맞춰요
   const goToMyLocation = async () => {
     setLocating(true);
+    const first: { pos: LatLng | null } = { pos: null }; // 처음 보여준 위치
+    const show = (here: LatLng) => {
+      setMyLocation(here);
+      setFocus({ ...here, id: Date.now() });
+      if (!first.pos) {
+        first.pos = here;
+        setLocating(false); // 첫 위치가 보이면 로딩 표시는 끝
+        checkNearby(here);
+      }
+    };
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert(
-          "위치 권한이 꺼져 있어요",
-          "휴대폰 설정에서 Expo Go의 위치 권한을 허용하면 내 주변 기관을 볼 수 있어요.",
-        );
+        setNotice("permission");
         return;
       }
+      // 1) 바로: 이미 화면에 찍힌 위치나, 휴대폰이 마지막으로 알던 위치
+      if (myLocation) show(myLocation);
+      else {
+        const last = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000 });
+        if (last) show({ lat: last.coords.latitude, lng: last.coords.longitude });
+      }
+      // 2) 조금 뒤: 새로 잡은 정확한 위치 (실내에서는 몇 초 걸릴 수 있어요)
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      setMyLocation(here);
-      setFocus({ ...here, id: Date.now() });
+      const fresh = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      // 처음 위치와 거의 같으면(100m 이내) 지도는 다시 안 움직이고 점만 맞춰요
+      if (first.pos && distanceKm(first.pos, fresh) < 0.1) setMyLocation(fresh);
+      else show(fresh);
     } catch {
-      Alert.alert("내 위치를 찾지 못했어요", "휴대폰의 위치(GPS)가 켜져 있는지 확인해 주세요.");
+      if (!first.pos) setNotice("locateFail");
     } finally {
       setLocating(false);
     }
+  };
+
+  const goToDemoArea = () => {
+    setNotice(null);
+    setFocus({ ...MAP_CENTER, id: Date.now() });
   };
 
   const toggleFilter = (f: string) =>
@@ -97,7 +143,8 @@ export default function MapScreen() {
     if (query && !p.name.includes(query) && !p.address.includes(query)) return false;
     return true;
   });
-  const selected = visible.find((p) => p.id === selectedId) ?? null;
+  // 고른 기관이 없거나(처음 열 때, 기관 목록이 늦게 올 때) 필터로 사라지면 → 보이는 첫 기관을 보여줘요
+  const selected = visible.find((p) => p.id === selectedId) ?? visible[0] ?? null;
 
   return (
     <Screen edges={["top"]} style={{ backgroundColor: colors.surfaceStrong }}>
@@ -153,7 +200,14 @@ export default function MapScreen() {
       </View>
 
       {/* 선택한 기관 카드 */}
-      {selected ? (
+      {places.length === 0 ? (
+        <View style={styles.card}>
+          <View style={styles.loadingRow}>
+            <ActivityIndicator color={colors.textSub} />
+            <Text style={styles.emptyText}>기관 정보를 불러오는 중이에요…</Text>
+          </View>
+        </View>
+      ) : selected ? (
         <View style={styles.card}>
           <View style={styles.cardHead}>
             <View style={{ flex: 1, gap: 6 }}>
@@ -168,7 +222,7 @@ export default function MapScreen() {
             <Pressable
               onPress={() => toggleBookmark(selected.id)}
               hitSlop={10}
-              accessibilityLabel="즐겨찾기"
+              accessibilityLabel={bookmarks.includes(selected.id) ? "즐겨찾기 해제" : "즐겨찾기"}
             >
               <Ionicons
                 name={bookmarks.includes(selected.id) ? "bookmark" : "bookmark-outline"}
@@ -177,23 +231,53 @@ export default function MapScreen() {
               />
             </Pressable>
           </View>
-          <View style={styles.tagRow}>
-            {selected.topTags.map((t) => (
-              <View key={t} style={styles.tag}>
-                <Text style={styles.tagText}>#{t}</Text>
-              </View>
-            ))}
-          </View>
+          {selected.topTags.length > 0 ? (
+            <View style={styles.tagRow}>
+              {selected.topTags.map((t) => (
+                <View key={t} style={styles.tag}>
+                  <Text style={styles.tagText}>#{t}</Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={styles.noTags}>아직 성향 후기가 없어요</Text>
+          )}
           <AppButton
             label="상세 정보 보기"
             onPress={() => router.push({ pathname: "/place/[id]", params: { id: selected.id } })}
           />
         </View>
-      ) : visible.length === 0 ? (
+      ) : (
         <View style={styles.card}>
           <Text style={styles.emptyText}>조건에 맞는 기관이 없어요. 필터를 바꿔 보세요.</Text>
         </View>
-      ) : null}
+      )}
+
+      {/* 안내 창 (옆으로 밀거나 바깥을 누르면 닫혀요) */}
+      <ActionSheet
+        visible={notice === "permission"}
+        title="위치 권한이 꺼져 있어요"
+        message="휴대폰 설정에서 Expo Go의 위치 권한을 허용하면 내 주변 기관을 볼 수 있어요."
+        actions={[]}
+        cancelLabel="확인"
+        onClose={() => setNotice(null)}
+      />
+      <ActionSheet
+        visible={notice === "locateFail"}
+        title="내 위치를 찾지 못했어요"
+        message="휴대폰의 위치(GPS)가 켜져 있는지 확인해 주세요."
+        actions={[]}
+        cancelLabel="확인"
+        onClose={() => setNotice(null)}
+      />
+      <ActionSheet
+        visible={notice === "farAway"}
+        title="주변에 등록된 기관이 없어요"
+        message="지금은 시연 지역(송파구)의 기관만 보여드려요. 송파구로 이동할까요?"
+        actions={[{ label: "송파구로 이동", onPress: goToDemoArea }]}
+        cancelLabel="여기 있기"
+        onClose={() => setNotice(null)}
+      />
     </Screen>
   );
 }
@@ -245,6 +329,7 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
   },
+  loadingRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
   cardHead: { flexDirection: "row", alignItems: "flex-start" },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   typeBadge: {
@@ -264,5 +349,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   tagText: { fontSize: fontSize.tiny + 1, color: colors.textSub },
+  noTags: { fontSize: fontSize.small, color: colors.textMuted },
   emptyText: { fontSize: fontSize.small, color: colors.textSub, textAlign: "center" },
 });
