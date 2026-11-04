@@ -21,6 +21,7 @@ type Props = {
   level?: number; // 확대 정도 (숫자가 작을수록 가까이)
   markers?: MapMarker[];
   myLocation?: LatLng | null; // 내 현재 위치 (점으로 표시)
+  fitToMarkers?: boolean; // true면 마커가 바뀔 때 모든 마커가 화면에 들어오게 지도를 맞춰요
   focus?: FocusRequest | null; // 이 위치로 지도 이동
   onMarkerPress?: (id: string) => void;
 };
@@ -30,7 +31,7 @@ const KAKAO_JS_KEY = process.env.EXPO_PUBLIC_KAKAO_JS_KEY;
 // 기본 중심: 배화여자대학교 근처 (시연 지역 정해지면 바꾸기)
 const DEFAULT_CENTER: LatLng = { lat: 37.5786, lng: 126.9686 };
 
-function buildHtml(center: LatLng, level: number, markers: MapMarker[]) {
+function buildHtml(center: LatLng, level: number, markers: MapMarker[], fit: boolean) {
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -98,6 +99,14 @@ function buildHtml(center: LatLng, level: number, markers: MapMarker[]) {
             send({ type: "markerPress", id: m.id });
           });
         });
+        // 모든 마커가 보이게 지도 맞추기 (위 검색창·아래 카드에 가리지 않게 여백을 줘요)
+        if (${fit} && list.length > 1) {
+          var bounds = new kakao.maps.LatLngBounds();
+          list.forEach(function (m) { bounds.extend(new kakao.maps.LatLng(m.lat, m.lng)); });
+          map.setBounds(bounds, 170, 40, 250, 40);
+        } else if (${fit} && list.length === 1) {
+          map.setCenter(new kakao.maps.LatLng(list[0].lat, list[0].lng));
+        }
         send({ type: "ready" });
       });
     }
@@ -111,6 +120,7 @@ export default function KakaoMap({
   level = 4,
   markers,
   myLocation,
+  fitToMarkers = false,
   focus,
   onMarkerPress,
 }: Props) {
@@ -122,9 +132,9 @@ export default function KakaoMap({
   const markerList = markers ?? [{ id: "test", name: "테스트 위치", ...center }];
 
   const html = useMemo(
-    () => buildHtml(center, level, markerList),
+    () => buildHtml(center, level, markerList, fitToMarkers),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [center.lat, center.lng, level, JSON.stringify(markerList)],
+    [center.lat, center.lng, level, JSON.stringify(markerList), fitToMarkers],
   );
 
   // 마커가 바뀌면 지도를 새로 그리니까, 다시 준비될 때까지 기다려요
@@ -141,9 +151,12 @@ export default function KakaoMap({
   }, [status, myLocation]);
 
   // 이동 요청이 오면 지도를 그 위치로 옮겨요
+  // (이미 처리한 요청은 기억해서, 필터로 지도를 새로 그릴 때 엉뚱하게 다시 이동하지 않게)
+  const lastFocusId = useRef<number | null>(null);
   useEffect(() => {
-    if (status !== "ready" || !focus) return;
+    if (status !== "ready" || !focus || focus.id === lastFocusId.current) return;
     webviewRef.current?.injectJavaScript(`window.moveTo(${focus.lat}, ${focus.lng}); true;`);
+    lastFocusId.current = focus.id;
   }, [status, focus]);
 
   const handleMessage = (event: WebViewMessageEvent) => {

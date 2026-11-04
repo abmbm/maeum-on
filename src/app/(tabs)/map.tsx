@@ -167,6 +167,7 @@ export default function MapScreen() {
           center={MAP_CENTER}
           markers={visible.map(toMarker)}
           myLocation={myLocation}
+          fitToMarkers
           focus={focus}
           onMarkerPress={setSelectedId}
         />
