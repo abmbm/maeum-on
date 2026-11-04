@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { AppButton, Chip, Screen } from "../../components";
 import ActionSheet from "../../components/ActionSheet";
+import Toast, { type ToastMessage } from "../../components/Toast";
 import KakaoMap, {
   type FocusRequest,
   type LatLng,
@@ -64,6 +65,18 @@ export default function MapScreen() {
   const [focus, setFocus] = useState<FocusRequest | null>(null);
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  const [toast, setToast] = useState<ToastMessage>(null);
+  const [cardHeight, setCardHeight] = useState(0); // 알림을 카드 바로 위에 띄우려고 재요
+
+  // 즐겨찾기 누르면 바뀐 결과를 잠깐 알려줘요
+  const handleBookmark = (id: string) => {
+    const adding = !bookmarks.includes(id);
+    toggleBookmark(id);
+    setToast({
+      text: adding ? "즐겨찾기에 추가했어요" : "즐겨찾기에서 뺐어요",
+      id: Date.now(),
+    });
+  };
 
   // 화면을 열 때, 이미 위치 권한을 허용한 상태면 조용히 내 위치를 표시해요 (권한 창은 안 띄움)
   // 마지막으로 알던 위치를 먼저 바로 찍고, 새 위치가 오면 바꿔요
@@ -208,7 +221,7 @@ export default function MapScreen() {
           </View>
         </View>
       ) : selected ? (
-        <View style={styles.card}>
+        <View style={styles.card} onLayout={(e) => setCardHeight(e.nativeEvent.layout.height)}>
           <View style={styles.cardHead}>
             <View style={{ flex: 1, gap: 6 }}>
               <View style={styles.metaRow}>
@@ -220,7 +233,7 @@ export default function MapScreen() {
               <Text style={styles.cardName}>{selected.name}</Text>
             </View>
             <Pressable
-              onPress={() => toggleBookmark(selected.id)}
+              onPress={() => handleBookmark(selected.id)}
               hitSlop={10}
               accessibilityLabel={bookmarks.includes(selected.id) ? "즐겨찾기 해제" : "즐겨찾기"}
             >
@@ -252,6 +265,9 @@ export default function MapScreen() {
           <Text style={styles.emptyText}>조건에 맞는 기관이 없어요. 필터를 바꿔 보세요.</Text>
         </View>
       )}
+
+      {/* 즐겨찾기 추가·해제 알림 (카드 바로 위에 잠깐 떠요) */}
+      <Toast message={toast} bottom={16 + cardHeight + 12} onHide={() => setToast(null)} />
 
       {/* 안내 창 (옆으로 밀거나 바깥을 누르면 닫혀요) */}
       <ActionSheet
