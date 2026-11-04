@@ -1,7 +1,7 @@
 // [8] 상담 기록 목록
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Fab, Screen } from "../../components";
 import ActionSheet from "../../components/ActionSheet";
@@ -22,26 +22,20 @@ export default function RecordsScreen() {
   // 내가 이미 후기를 남긴 기관 (그 기관 기록에는 "후기 남기기"를 안 띄워요)
   const reviewedPlaces = new Set(reviews.filter((r) => r.mine).map((r) => r.placeId));
   const [sortKey, setSortKey] = useState<SortKey>("recent");
-  // 목록에서 바로 관리: ⋮ 메뉴(수정·삭제) / 길게 누르기(삭제 확인)
-  const [sheet, setSheet] = useState<{ type: "menu" | "delete"; id: string } | null>(null);
-  // 창이 닫히는 동안에도 내용이 바뀌어 보이지 않게 마지막 상태를 기억해요
-  const lastSheet = useRef<{ type: "menu" | "delete"; id: string } | null>(null);
-  if (sheet) lastSheet.current = sheet;
-  const shown = sheet ?? lastSheet.current;
+  // 삭제 확인 창에 띄울 기록 id (휴지통 버튼 또는 길게 누르기)
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const goEdit = (id: string) => {
-    setSheet(null);
     router.push({ pathname: "/counseling/new", params: { id } });
   };
 
   const goReview = (placeId: string) => {
-    setSheet(null);
     router.push({ pathname: "/review/new", params: { placeId } });
   };
 
-  const doDelete = (id: string) => {
-    setSheet(null);
-    deleteCounseling(id);
+  const doDelete = () => {
+    if (deleteId) deleteCounseling(deleteId);
+    setDeleteId(null);
   };
 
   const sorted = [...counselingRecords].sort((a, b) =>
@@ -102,7 +96,7 @@ export default function RecordsScreen() {
               key={r.id}
               style={({ pressed }) => [styles.card, pressed && { opacity: 0.7 }]}
               onPress={() => goEdit(r.id)}
-              onLongPress={() => setSheet({ type: "delete", id: r.id })}
+              onLongPress={() => setDeleteId(r.id)}
               delayLongPress={400}
               accessibilityHint="길게 누르면 삭제할 수 있어요"
             >
@@ -128,14 +122,14 @@ export default function RecordsScreen() {
                   </Pressable>
                 )}
               </View>
-              {/* ⋮ 버튼: 수정·삭제 메뉴 */}
+              {/* 휴지통: 누르면 바로 삭제 확인 */}
               <Pressable
-                onPress={() => setSheet({ type: "menu", id: r.id })}
+                onPress={() => setDeleteId(r.id)}
                 hitSlop={12}
                 style={styles.cardMenu}
-                accessibilityLabel="기록 관리"
+                accessibilityLabel="이 상담 기록 삭제"
               >
-                <Ionicons name="ellipsis-vertical" size={18} color={colors.textSub} />
+                <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
               </Pressable>
             </Pressable>
           ))
@@ -143,37 +137,13 @@ export default function RecordsScreen() {
       </ScrollView>
       <Fab label="상담 기록 추가" onPress={() => router.push("/counseling/new")} />
 
-      {/* 기록 관리(⋮) / 삭제 확인(길게 누르기) — 옆으로 밀거나 바깥을 누르면 닫혀요 */}
+      {/* 삭제 확인 (휴지통·길게 누르기) — 옆으로 밀거나 바깥을 누르면 닫혀요 */}
       <ActionSheet
-        visible={sheet !== null}
-        title={shown?.type === "delete" ? "이 상담 기록을 삭제할까요?" : "기록 관리"}
-        message={
-          shown?.type === "delete"
-            ? "삭제한 기록은 되돌릴 수 없어요. 이 기록으로 남긴 후기는 그대로 남아요."
-            : undefined
-        }
-        actions={
-          !shown
-            ? []
-            : shown.type === "delete"
-              ? [{ label: "삭제", destructive: true, onPress: () => doDelete(shown.id) }]
-              : [
-                  {
-                    label: "삭제",
-                    destructive: true,
-                    onPress: () => setSheet({ type: "delete", id: shown.id }),
-                  },
-                  {
-                    label: "후기 남기기",
-                    onPress: () => {
-                      const rec = counselingRecords.find((x) => x.id === shown.id);
-                      if (rec) goReview(rec.placeId);
-                    },
-                  },
-                  { label: "수정", onPress: () => goEdit(shown.id) },
-                ]
-        }
-        onClose={() => setSheet(null)}
+        visible={deleteId !== null}
+        title="이 상담 기록을 삭제할까요?"
+        message="삭제한 기록은 되돌릴 수 없어요. 이 기록으로 남긴 후기는 그대로 남아요."
+        actions={[{ label: "삭제", destructive: true, onPress: doDelete }]}
+        onClose={() => setDeleteId(null)}
       />
     </Screen>
   );

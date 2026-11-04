@@ -1,12 +1,17 @@
 // [공통] 화면 가운데에 뜨는 선택 창 (기록 관리, 삭제 확인 등)
 // 기본 Alert 대신 써요. 옆으로 밀기(뒤로가기 제스처)나 바깥을 누르면 닫혀요.
+// - 버튼 0개: "확인" 하나짜리 안내 창
+// - 버튼 1~2개: 아래에 가로로 (취소·조심 버튼 왼쪽 / 대표 버튼 오른쪽)
+// - 버튼 3개 이상: 세로 메뉴 목록 + 아래 취소 (복잡해 보이지 않게)
+import { Ionicons } from "@expo/vector-icons";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, fontSize, radius } from "../constants/theme";
 
 export type SheetAction = {
   label: string;
   onPress: () => void;
-  destructive?: boolean; // 삭제처럼 조심해야 하는 버튼 (왼쪽, 취소 옆에 놓여요)
+  destructive?: boolean; // 삭제처럼 조심해야 하는 버튼
+  icon?: keyof typeof Ionicons.glyphMap; // 세로 메뉴일 때 왼쪽 아이콘
 };
 
 type Props = {
@@ -26,10 +31,21 @@ export default function ActionSheet({
   cancelLabel = "취소",
   onClose,
 }: Props) {
-  // 대표 버튼: 조심 버튼(삭제)이 아닌 것 중 마지막. 없으면 그냥 마지막 버튼
+  const asList = actions.length >= 3;
+  // 가로 배치일 때 대표 버튼: 조심 버튼(삭제)이 아닌 것 중 마지막. 없으면 그냥 마지막 버튼
   const mainAction =
     [...actions].reverse().find((a) => !a.destructive) ?? actions[actions.length - 1];
   const leftActions = actions.filter((a) => a !== mainAction);
+
+  const cancelButton = (textStyle: object) => (
+    <Pressable
+      onPress={onClose}
+      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+      accessibilityRole="button"
+    >
+      <Text style={textStyle}>{cancelLabel}</Text>
+    </Pressable>
+  );
 
   return (
     <Modal
@@ -44,38 +60,56 @@ export default function ActionSheet({
         <Pressable style={styles.box} onPress={() => {}}>
           {title ? <Text style={styles.title}>{title}</Text> : null}
           {message ? <Text style={styles.message}>{message}</Text> : null}
-          <View style={styles.buttons}>
-            {actions.length === 0 ? (
-              // 버튼이 하나뿐인 안내 창: 오른쪽에 "확인"만
-              <>
-                <View />
-                <Pressable
-                  onPress={onClose}
-                  style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.actionText}>{cancelLabel}</Text>
-                </Pressable>
-              </>
-            ) : (
-              <>
-                {/* 왼쪽: 취소 + 나머지 버튼 / 오른쪽: 대표 버튼 하나 */}
-                <View style={styles.leftGroup}>
+
+          {asList ? (
+            // 세로 메뉴
+            <>
+              <View style={styles.list}>
+                {actions.map((a, i) => (
                   <Pressable
-                    onPress={onClose}
-                    style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+                    key={a.label}
+                    onPress={a.onPress}
+                    style={({ pressed }) => [
+                      styles.listRow,
+                      i > 0 && styles.listDivider,
+                      pressed && styles.pressed,
+                    ]}
                     accessibilityRole="button"
                   >
-                    <Text style={styles.cancelText}>{cancelLabel}</Text>
+                    {a.icon ? (
+                      <Ionicons
+                        name={a.icon}
+                        size={18}
+                        color={a.destructive ? colors.text : colors.textSub}
+                      />
+                    ) : null}
+                    <Text style={[styles.listText, a.destructive && styles.destructive]}>
+                      {a.label}
+                    </Text>
                   </Pressable>
-                  {leftActions.map((a) => (
-                    <ActionButton key={a.label} action={a} />
-                  ))}
-                </View>
-                {mainAction ? <ActionButton action={mainAction} /> : null}
-              </>
-            )}
-          </View>
+                ))}
+              </View>
+              <View style={[styles.buttons, { justifyContent: "flex-end" }]}>
+                {cancelButton(styles.cancelText)}
+              </View>
+            </>
+          ) : actions.length === 0 ? (
+            // 버튼이 하나뿐인 안내 창: 오른쪽에 "확인"만
+            <View style={[styles.buttons, { justifyContent: "flex-end" }]}>
+              {cancelButton(styles.actionText)}
+            </View>
+          ) : (
+            // 가로 버튼: 왼쪽 취소·조심 버튼 / 오른쪽 대표 버튼
+            <View style={styles.buttons}>
+              <View style={styles.leftGroup}>
+                {cancelButton(styles.cancelText)}
+                {leftActions.map((a) => (
+                  <ActionButton key={a.label} action={a} />
+                ))}
+              </View>
+              {mainAction ? <ActionButton action={mainAction} /> : null}
+            </View>
+          )}
         </Pressable>
       </Pressable>
     </Modal>
@@ -111,12 +145,28 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   title: { fontSize: fontSize.body + 2, fontWeight: "800", color: colors.text },
-  message: { fontSize: fontSize.small, lineHeight: 24, color: colors.textSub },
+  message: { fontSize: fontSize.small, lineHeight: 20, color: colors.textSub },
+  list: {
+    marginTop: 10,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    overflow: "hidden",
+  },
+  listRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
+  },
+  listDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  listText: { fontSize: fontSize.body, color: colors.text, fontWeight: "600" },
+  destructive: { fontWeight: "800" },
   buttons: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 18,
+    marginTop: 10,
     marginHorizontal: -12, // 글자 버튼의 눌리는 여백만큼 바깥으로 맞춰요
   },
   leftGroup: { flexDirection: "row", alignItems: "center" },
