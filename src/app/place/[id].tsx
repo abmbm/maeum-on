@@ -25,7 +25,6 @@ export default function PlaceDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { getPlace, reviews, bookmarks, toggleBookmark } = useAppStore();
   const insets = useSafeAreaInsets();
-  const [showAll, setShowAll] = useState(false);
   const [toast, setToast] = useState<ToastMessage>(null);
   const place = getPlace(id);
 
@@ -41,7 +40,7 @@ export default function PlaceDetailScreen() {
   }
 
   const placeReviews = reviews.filter((r) => r.placeId === place.id);
-  const shownReviews = showAll ? placeReviews : placeReviews.slice(0, 3);
+  const shownReviews = placeReviews.slice(0, 3); // 상세에서는 3개만, 나머지는 "전체보기" 화면에서
   const hasDemo = placeReviews.some(isDemo);
   const bookmarked = bookmarks.includes(place.id);
   // 운영시간이 확인되지 않은 기관은 전화 확인 안내
@@ -191,10 +190,13 @@ export default function PlaceDetailScreen() {
               방문자 한 줄 후기
             </Text>
             {placeReviews.length > 3 && (
-              <Pressable onPress={() => setShowAll(!showAll)} hitSlop={8}>
-                <Text style={styles.more}>
-                  {showAll ? "접기" : `전체보기 (${placeReviews.length})`}
-                </Text>
+              <Pressable
+                onPress={() =>
+                  router.push({ pathname: "/review/list", params: { placeId: place.id } })
+                }
+                hitSlop={8}
+              >
+                <Text style={styles.more}>전체보기 ({placeReviews.length}) ›</Text>
               </Pressable>
             )}
           </View>
