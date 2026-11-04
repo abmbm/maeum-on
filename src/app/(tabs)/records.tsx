@@ -18,7 +18,9 @@ const SORTS: { key: SortKey; label: string }[] = [
 // TODO(추후): 기관별로 폴더처럼 묶어 보기 (기관 이름 제목 + 그 아래 기록들)
 
 export default function RecordsScreen() {
-  const { counselingRecords, getPlace, deleteCounseling } = useAppStore();
+  const { counselingRecords, getPlace, deleteCounseling, reviews } = useAppStore();
+  // 내가 이미 후기를 남긴 기관 (그 기관 기록에는 "후기 남기기"를 안 띄워요)
+  const reviewedPlaces = new Set(reviews.filter((r) => r.mine).map((r) => r.placeId));
   const [sortKey, setSortKey] = useState<SortKey>("recent");
   // 목록에서 바로 관리: ⋮ 메뉴(수정·삭제) / 길게 누르기(삭제 확인)
   const [sheet, setSheet] = useState<{ type: "menu" | "delete"; id: string } | null>(null);
@@ -30,6 +32,11 @@ export default function RecordsScreen() {
   const goEdit = (id: string) => {
     setSheet(null);
     router.push({ pathname: "/counseling/new", params: { id } });
+  };
+
+  const goReview = (placeId: string) => {
+    setSheet(null);
+    router.push({ pathname: "/review/new", params: { placeId } });
   };
 
   const doDelete = (id: string) => {
@@ -107,6 +114,19 @@ export default function RecordsScreen() {
                 <Text style={styles.cardInsight} numberOfLines={1}>
                   {r.insight ? `“${r.insight}”` : "적어 둔 인사이트가 없어요"}
                 </Text>
+                {/* 이 기관에 아직 내 후기가 없으면 바로 남길 수 있게 */}
+                {!reviewedPlaces.has(r.placeId) && getPlace(r.placeId) && (
+                  <Pressable
+                    onPress={() => goReview(r.placeId)}
+                    hitSlop={6}
+                    style={({ pressed }) => [styles.reviewChip, pressed && { opacity: 0.6 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${getPlace(r.placeId)?.name} 후기 남기기`}
+                  >
+                    <Ionicons name="create-outline" size={13} color={colors.text} />
+                    <Text style={styles.reviewChipText}>이 기관 후기 남기기</Text>
+                  </Pressable>
+                )}
               </View>
               {/* ⋮ 버튼: 수정·삭제 메뉴 */}
               <Pressable
@@ -142,6 +162,13 @@ export default function RecordsScreen() {
                     label: "삭제",
                     destructive: true,
                     onPress: () => setSheet({ type: "delete", id: shown.id }),
+                  },
+                  {
+                    label: "후기 남기기",
+                    onPress: () => {
+                      const rec = counselingRecords.find((x) => x.id === shown.id);
+                      if (rec) goReview(rec.placeId);
+                    },
                   },
                   { label: "수정", onPress: () => goEdit(shown.id) },
                 ]
@@ -198,5 +225,18 @@ const styles = StyleSheet.create({
   cardDate: { fontSize: fontSize.tiny + 1, color: colors.textMuted },
   cardPlace: { fontSize: fontSize.body + 1, fontWeight: "800", color: colors.text },
   cardInsight: { fontSize: fontSize.small, color: colors.textSub },
+  reviewChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    alignSelf: "flex-start",
+    marginTop: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  reviewChipText: { fontSize: fontSize.tiny + 1, fontWeight: "700", color: colors.text },
   cardMenu: { paddingHorizontal: 4, paddingVertical: 2, alignSelf: "flex-start" },
 });
