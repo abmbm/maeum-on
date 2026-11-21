@@ -75,10 +75,28 @@ export default function DiaryDetailScreen() {
           <View style={styles.aiBadge}>
             <Text style={styles.aiBadgeText}>AI 한 줄 정리</Text>
           </View>
-          <Text style={styles.aiText}>
-            {diary.aiSummary ? `“${diary.aiSummary}”` : "AI 정리는 곧 제공될 예정이에요."}
-          </Text>
+          {diary.aiSummary ? (
+            <>
+              <Text style={styles.aiText}>{`“${diary.aiSummary}”`}</Text>
+              <Text style={styles.aiNote}>AI가 기록을 요약한 것이며 진단이 아니에요.</Text>
+            </>
+          ) : (
+            <Text style={styles.aiWaiting}>
+              {diary.aiSummaryFailed
+                ? "AI 정리를 만들지 못했어요. 기록을 수정하면 다시 시도해요."
+                : "AI가 기록을 정리하고 있어요. 잠시 후 다시 확인해 주세요."}
+            </Text>
+          )}
         </View>
+
+        {/* 메모에 위험 신호 단어가 있으면 도움 안내 */}
+        {diary.aiNeedsHelp && (
+          <Pressable style={styles.helpRow} onPress={() => router.push("/help")}>
+            <Text style={styles.helpText}>
+              많이 힘든 하루였나요? 혼자 견디지 않아도 괜찮아요. 도움이 필요할 때 ›
+            </Text>
+          </Pressable>
+        )}
 
         {/* 오늘의 기록 */}
         <Text style={styles.sectionLabel}>오늘의 기록</Text>
@@ -154,6 +172,17 @@ const styles = StyleSheet.create({
   },
   aiBadgeText: { fontSize: fontSize.tiny, fontWeight: "700", color: colors.onPrimary },
   aiText: { fontSize: fontSize.body - 1, lineHeight: 22, color: colors.text },
+  aiNote: { marginTop: 8, fontSize: fontSize.tiny, color: colors.textMuted },
+  aiWaiting: { fontSize: fontSize.small, lineHeight: 20, color: colors.textSub },
+  helpRow: {
+    marginTop: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  helpText: { fontSize: fontSize.small, lineHeight: 20, color: colors.text },
   sectionLabel: {
     fontSize: fontSize.small,
     color: colors.textSub,

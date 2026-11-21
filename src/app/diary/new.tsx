@@ -44,7 +44,7 @@ export default function DiaryEditScreen() {
   const doSave = () => {
     if (!emotion) return;
     const dateKey = toDateKey(pickedDate);
-    // TODO(2단계): 저장 후 Gemini로 AI 한 줄 정리 생성
+    // AI 한 줄 정리는 저장되면 서버 함수(functions/index.js)가 자동으로 만들어요
     if (existing) {
       updateDiary({ ...existing, date: dateKey, emotion, intensity, tags, memo });
       // 날짜를 바꾸면 일기 id(=날짜)도 바뀌어서, 이전 상세 화면은 기록을 못 찾아요 → 홈으로 바로 이동

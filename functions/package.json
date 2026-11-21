@@ -1,0 +1,17 @@
+{
+  "name": "maeum-on-functions",
+  "private": true,
+  "description": "마음온 Cloud Functions (Gemini AI 기능). 앱(Expo)과 따로 설치·배포해요.",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0"
+  }
+}

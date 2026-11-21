@@ -11,7 +11,9 @@ export type Diary = {
   intensity: number; // 0~5 (0.5 단위, 예: 3.5)
   tags: string[];
   memo: string;
-  aiSummary?: string; // AI 한 줄 정리 (2단계에서 Gemini로 생성 예정)
+  aiSummary?: string; // AI 한 줄 정리 (서버 함수가 Gemini로 만들어 자동으로 채워요. 앱은 쓰지 않아요)
+  aiSummaryFailed?: boolean; // AI 정리를 만들지 못했으면 true (기록을 수정하면 다시 시도)
+  aiNeedsHelp?: boolean; // 메모에 위험 신호 단어가 있으면 true → '도움이 필요할 때' 안내 표시
 };
 
 export type CounselingRecord = {
