@@ -2,7 +2,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AppButton, EmotionIcon, Header, Screen, Stars } from "../../components";
 import ActionSheet from "../../components/ActionSheet";
 import { getEmotion } from "../../constants/emotions";
@@ -14,8 +14,8 @@ export default function DiaryDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { diaries, deleteDiary } = useAppStore();
   const diary = diaries.find((d) => d.id === id);
-  // 아래에서 올라오는 창: "menu"(기록 관리) / "delete"(삭제 확인) / null(닫힘)
-  const [sheet, setSheet] = useState<"menu" | "delete" | null>(null);
+  // 삭제 확인 창 (⋮ 메뉴는 아래 삭제·수정 버튼과 겹쳐서 뺐어요)
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   if (!diary) {
     return (
@@ -31,26 +31,18 @@ export default function DiaryDetailScreen() {
   const emotion = getEmotion(diary.emotion);
 
   const goEdit = () => {
-    setSheet(null);
     router.push({ pathname: "/diary/new", params: { id: diary.id } });
   };
 
   const doDelete = () => {
-    setSheet(null);
+    setDeleteOpen(false);
     deleteDiary(diary.id);
     router.back();
   };
 
   return (
     <Screen>
-      <Header
-        title={formatKorean(fromDateKey(diary.date))}
-        right={
-          <Pressable onPress={() => setSheet("menu")} hitSlop={12} accessibilityLabel="더보기">
-            <Ionicons name="ellipsis-vertical" size={20} color={colors.text} />
-          </Pressable>
-        }
-      />
+      <Header title={formatKorean(fromDateKey(diary.date))} />
       <ScrollView contentContainerStyle={styles.container}>
         {/* 감정 */}
         <View style={styles.hero}>
@@ -70,7 +62,7 @@ export default function DiaryDetailScreen() {
           )}
         </View>
 
-        {/* AI 한 줄 정리 */}
+        {/* AI 한 줄 정리 (서버가 만들어 넣으면 실시간으로 바뀌어요) */}
         <View style={styles.aiCard}>
           <View style={styles.aiBadge}>
             <Text style={styles.aiBadgeText}>AI 한 줄 정리</Text>
@@ -78,23 +70,31 @@ export default function DiaryDetailScreen() {
           {diary.aiSummary ? (
             <>
               <Text style={styles.aiText}>{`“${diary.aiSummary}”`}</Text>
-              <Text style={styles.aiNote}>AI가 기록을 요약한 것이며 진단이 아니에요.</Text>
+              <Text style={styles.aiNote}>AI가 기록을 요약한 것이며 진단이 아니에요</Text>
             </>
+          ) : diary.aiSummaryFailed ? (
+            <View style={styles.aiRow}>
+              <Text style={styles.aiWaiting}>AI 정리를 만들지 못했어요</Text>
+              <Pressable onPress={goEdit} hitSlop={10}>
+                <Text style={styles.aiLink}>수정해서 다시 시도</Text>
+              </Pressable>
+            </View>
           ) : (
-            <Text style={styles.aiWaiting}>
-              {diary.aiSummaryFailed
-                ? "AI 정리를 만들지 못했어요. 기록을 수정하면 다시 시도해요."
-                : "AI가 기록을 정리하고 있어요. 잠시 후 다시 확인해 주세요."}
-            </Text>
+            <View style={styles.aiRow}>
+              <ActivityIndicator size="small" color={colors.textSub} />
+              <Text style={styles.aiWaiting}>AI가 기록을 정리하고 있어요…</Text>
+            </View>
           )}
         </View>
 
         {/* 메모에 위험 신호 단어가 있으면 도움 안내 */}
         {diary.aiNeedsHelp && (
           <Pressable style={styles.helpRow} onPress={() => router.push("/help")}>
-            <Text style={styles.helpText}>
-              많이 힘든 하루였나요? 혼자 견디지 않아도 괜찮아요. 도움이 필요할 때 ›
-            </Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.helpText}>혼자 견디지 않아도 괜찮아요</Text>
+              <Text style={styles.helpTitle}>도움이 필요할 때</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.text} />
           </Pressable>
         )}
 
@@ -107,26 +107,19 @@ export default function DiaryDetailScreen() {
         <AppButton
           label="삭제"
           variant="secondary"
-          onPress={() => setSheet("delete")}
+          onPress={() => setDeleteOpen(true)}
           style={{ flex: 1 }}
         />
         <AppButton label="수정" onPress={goEdit} style={{ flex: 1 }} />
       </View>
 
-      {/* 기록 관리 / 삭제 확인 창 (옆으로 밀거나 바깥을 누르면 닫혀요) */}
+      {/* 삭제 확인 창 (옆으로 밀거나 바깥을 누르면 닫혀요) */}
       <ActionSheet
-        visible={sheet !== null}
-        title={sheet === "delete" ? "이 기록을 삭제할까요?" : "기록 관리"}
-        message={sheet === "delete" ? "삭제한 기록은 되돌릴 수 없어요." : undefined}
-        actions={
-          sheet === "delete"
-            ? [{ label: "삭제", destructive: true, onPress: doDelete }]
-            : [
-                { label: "수정", onPress: goEdit },
-                { label: "삭제", destructive: true, onPress: () => setSheet("delete") },
-              ]
-        }
-        onClose={() => setSheet(null)}
+        visible={deleteOpen}
+        title="이 기록을 삭제할까요?"
+        message="삭제한 기록은 되돌릴 수 없어요."
+        actions={[{ label: "삭제", destructive: true, onPress: doDelete }]}
+        onClose={() => setDeleteOpen(false)}
       />
     </Screen>
   );
@@ -173,8 +166,13 @@ const styles = StyleSheet.create({
   aiBadgeText: { fontSize: fontSize.tiny, fontWeight: "700", color: colors.onPrimary },
   aiText: { fontSize: fontSize.body - 1, lineHeight: 22, color: colors.text },
   aiNote: { marginTop: 8, fontSize: fontSize.tiny, color: colors.textMuted },
-  aiWaiting: { fontSize: fontSize.small, lineHeight: 20, color: colors.textSub },
+  aiRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  aiWaiting: { flex: 1, fontSize: fontSize.small, lineHeight: 20, color: colors.textSub },
+  aiLink: { fontSize: fontSize.tiny + 1, fontWeight: "700", color: colors.text },
   helpRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
     marginTop: 12,
     paddingVertical: 12,
     paddingHorizontal: 16,
@@ -182,7 +180,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  helpText: { fontSize: fontSize.small, lineHeight: 20, color: colors.text },
+  helpText: { fontSize: fontSize.tiny + 1, color: colors.textSub },
+  helpTitle: { marginTop: 2, fontSize: fontSize.small, fontWeight: "700", color: colors.text },
   sectionLabel: {
     fontSize: fontSize.small,
     color: colors.textSub,
