@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
     marginTop: 20,
     padding: 20,
     borderRadius: radius.lg,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.surface,
     borderWidth: 2.5,
     borderColor: colors.primary,
     gap: 6,

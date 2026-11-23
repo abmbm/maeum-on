@@ -169,7 +169,13 @@ export default function HomeScreen() {
         </View>
 
         {/* 이번 달 요약 */}
-        <View style={styles.summary}>
+        {/* 가장 많이 느낀 감정이 있으면 그 감정 색을 옅게 깔아요 (끝의 "59"는 투명도 약 35%) */}
+        <View
+          style={[
+            styles.summary,
+            !diariesLoading && top && { backgroundColor: `${getEmotion(top.id).color}59` },
+          ]}
+        >
           <Text style={styles.summaryTitle}>
             {isThisMonth ? "이번 달" : `${month + 1}월`} 가장 많이 느낀 감정
           </Text>

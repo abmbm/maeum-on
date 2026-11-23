@@ -5,7 +5,16 @@
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { useEffect, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { colors, fontSize, radius } from "../constants/theme";
 
 type Props = {
@@ -15,6 +24,7 @@ type Props = {
   maximumDate?: Date; // 이 날짜 이후는 못 고름 (예: 오늘)
   minimumDate?: Date;
   format?: (date: Date) => string; // 칸 아래 안내 문구 모양 (없으면 안내 안 보임)
+  fieldStyle?: StyleProp<ViewStyle>; // 입력 칸 모양 바꾸기 (예: 배경 없이 테두리만)
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -44,6 +54,7 @@ export default function DatePickerField({
   maximumDate,
   minimumDate,
   format,
+  fieldStyle,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(toDot(value));
@@ -98,7 +109,7 @@ export default function DatePickerField({
   return (
     <View>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <View style={styles.field}>
+      <View style={[styles.field, fieldStyle]}>
         <TextInput
           style={styles.input}
           value={text}

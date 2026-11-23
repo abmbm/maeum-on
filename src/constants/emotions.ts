@@ -17,7 +17,7 @@ export type Emotion = {
 export const EMOTIONS: Emotion[] = [
   { id: "joy", label: "기쁨", color: "#FFE27A", icon: "emoticon-excited-outline" },
   { id: "calm", label: "평온", color: "#9EE7E2", icon: "emoticon-happy-outline" },
-  { id: "neutral", label: "보통", color: "#E4E7E2", icon: "emoticon-neutral-outline" },
+  { id: "neutral", label: "보통", color: "#C4C9C1", icon: "emoticon-neutral-outline" }, // 11/23 더 진하게 (선택했을 때 잘 보이게)
   { id: "tired", label: "지침", color: "#CDBFF2", icon: "emoticon-sick-outline" },
   { id: "anxious", label: "불안", color: "#FFC29A", icon: "emoticon-confused-outline" },
   { id: "sad", label: "슬픔", color: "#A7CCF6", icon: "emoticon-cry-outline" },
@@ -30,3 +30,13 @@ export function getEmotion(id: EmotionId): Emotion {
 
 // 일상 활동 태그
 export const DAILY_TAGS = ["수면", "운동", "약 복용", "사람", "일·학업", "날씨"];
+
+// 활동 태그 아이콘 (MaterialCommunityIcons 이름)
+export const DAILY_TAG_ICONS: Record<string, IconName> = {
+  수면: "bed-empty",
+  운동: "run",
+  "약 복용": "pill",
+  사람: "account-group-outline",
+  "일·학업": "book-open-variant",
+  날씨: "weather-partly-cloudy",
+};

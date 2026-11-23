@@ -16,7 +16,7 @@ import {
 import { AppButton, Chip, EmotionIcon, Header, Screen, Stars, TextField } from "../../components";
 import ActionSheet from "../../components/ActionSheet";
 import DatePickerField from "../../components/DatePickerField";
-import { DAILY_TAGS, EMOTIONS, type EmotionId } from "../../constants/emotions";
+import { DAILY_TAG_ICONS, DAILY_TAGS, EMOTIONS, type EmotionId } from "../../constants/emotions";
 import { colors, fontSize, radius } from "../../constants/theme";
 import { useAppStore } from "../../store/AppStore";
 import { formatKoreanFull, fromDateKey, toDateKey } from "../../utils/date";
@@ -87,6 +87,7 @@ export default function DiaryEditScreen() {
             onChange={setPickedDate}
             maximumDate={new Date()}
             format={formatKoreanFull}
+            fieldStyle={styles.outlined}
           />
 
           {/* 감정 선택 */}
@@ -98,15 +99,15 @@ export default function DiaryEditScreen() {
                 <Pressable
                   key={e.id}
                   onPress={() => setEmotion((prev) => (prev === e.id ? null : e.id))}
-                  style={[styles.emotionBtn, selected && styles.emotionBtnOn]}
+                  // 고르면 그 감정의 색으로 칠해요 (캘린더 색과 같아요)
+                  style={[
+                    styles.emotionBtn,
+                    selected && { backgroundColor: e.color, borderColor: e.color },
+                  ]}
                   accessibilityState={{ selected }}
                 >
-                  <EmotionIcon
-                    id={e.id}
-                    size={24}
-                    color={selected ? colors.onPrimary : colors.textSub}
-                  />
-                  <Text style={[styles.emotionLabel, selected && { color: colors.onPrimary }]}>
+                  <EmotionIcon id={e.id} size={24} color={selected ? colors.text : colors.textSub} />
+                  <Text style={[styles.emotionLabel, selected && styles.emotionLabelOn]}>
                     {e.label}
                   </Text>
                 </Pressable>
@@ -131,7 +132,13 @@ export default function DiaryEditScreen() {
           <Text style={styles.label}>오늘의 활동 (중복 선택 가능)</Text>
           <View style={styles.tagWrap}>
             {DAILY_TAGS.map((t) => (
-              <Chip key={t} label={t} selected={tags.includes(t)} onPress={() => toggleTag(t)} />
+              <Chip
+                key={t}
+                label={t}
+                icon={DAILY_TAG_ICONS[t]}
+                selected={tags.includes(t)}
+                onPress={() => toggleTag(t)}
+              />
             ))}
           </View>
 
@@ -143,6 +150,7 @@ export default function DiaryEditScreen() {
             placeholder="오늘 있었던 일을 짧게 적어도 좋아요"
             value={memo}
             onChangeText={setMemo}
+            style={styles.outlined}
           />
         </ScrollView>
         <View style={styles.bottom}>
@@ -196,12 +204,13 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 12, // 아래 여백을 조금 더 줘서 글씨가 바닥에 붙지 않게
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    borderWidth: 1, // 배경색 대신 얇은 테두리로 버튼 자리만 보여줘요
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
   },
-  emotionBtnOn: { backgroundColor: colors.primary },
+  emotionLabelOn: { color: colors.text, fontWeight: "700" },
   emotionLabel: {
     fontSize: fontSize.small - 1,
     fontWeight: "600",
@@ -220,8 +229,11 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 16,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
+  // 이 화면은 연두 배경 없이 흰 바탕 + 얇은 테두리 (날짜 칸, 메모 칸)
+  outlined: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border },
   scaleRow: { flexDirection: "row", justifyContent: "space-between", width: 230 },
   scaleText: { fontSize: fontSize.tiny, color: colors.textMuted },
   tagWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
