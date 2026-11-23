@@ -13,14 +13,15 @@ export type Emotion = {
 };
 
 // 감정 7가지 (모든 화면 공통)
+// 2026-11-23: 회색기를 빼서 맑게, 평온은 메인 초록과 겹치지 않게 물빛으로
 export const EMOTIONS: Emotion[] = [
-  { id: "joy", label: "기쁨", color: "#F2C14E", icon: "emoticon-excited-outline" },
-  { id: "calm", label: "평온", color: "#8DBF9F", icon: "emoticon-happy-outline" },
-  { id: "neutral", label: "보통", color: "#C8C3BA", icon: "emoticon-neutral-outline" },
-  { id: "tired", label: "지침", color: "#A9A2CC", icon: "emoticon-sick-outline" },
-  { id: "anxious", label: "불안", color: "#E9A377", icon: "emoticon-confused-outline" },
-  { id: "sad", label: "슬픔", color: "#7FA4CB", icon: "emoticon-cry-outline" },
-  { id: "angry", label: "화남", color: "#D9776F", icon: "emoticon-angry-outline" },
+  { id: "joy", label: "기쁨", color: "#FFE27A", icon: "emoticon-excited-outline" },
+  { id: "calm", label: "평온", color: "#9EE7E2", icon: "emoticon-happy-outline" },
+  { id: "neutral", label: "보통", color: "#E4E7E2", icon: "emoticon-neutral-outline" },
+  { id: "tired", label: "지침", color: "#CDBFF2", icon: "emoticon-sick-outline" },
+  { id: "anxious", label: "불안", color: "#FFC29A", icon: "emoticon-confused-outline" },
+  { id: "sad", label: "슬픔", color: "#A7CCF6", icon: "emoticon-cry-outline" },
+  { id: "angry", label: "화남", color: "#FF9F97", icon: "emoticon-angry-outline" },
 ];
 
 export function getEmotion(id: EmotionId): Emotion {

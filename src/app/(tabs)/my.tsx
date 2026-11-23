@@ -60,7 +60,7 @@ export default function MyScreen() {
         {/* 연속 기록 */}
         <View style={styles.streak}>
           <View style={styles.streakHead}>
-            <Ionicons name="flame" size={16} color={colors.onPrimary} />
+            <Ionicons name="flame" size={16} color={colors.primary} />
             <Text style={styles.streakLabel}>
               {streakDays > 0 ? "꾸준히 기록 중이에요" : "오늘의 마음을 남겨 볼까요?"}
             </Text>
@@ -143,13 +143,15 @@ const styles = StyleSheet.create({
     marginTop: 20,
     padding: 20,
     borderRadius: radius.lg,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.bg,
+    borderWidth: 2.5,
+    borderColor: colors.primary,
     gap: 6,
   },
   streakHead: { flexDirection: "row", alignItems: "center", gap: 6 },
-  streakLabel: { fontSize: fontSize.small, fontWeight: "700", color: colors.onPrimary },
-  streakMain: { fontSize: fontSize.title + 2, fontWeight: "800", color: colors.onPrimary },
-  streakSub: { fontSize: fontSize.tiny + 1, color: "#BDBDC4" },
+  streakLabel: { fontSize: fontSize.small, fontWeight: "700", color: colors.primaryDark },
+  streakMain: { fontSize: fontSize.title + 2, fontWeight: "800", color: colors.text },
+  streakSub: { fontSize: fontSize.tiny + 1, color: colors.textSub },
   help: {
     marginTop: 14,
     padding: 16,

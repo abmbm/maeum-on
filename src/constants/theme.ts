@@ -2,21 +2,23 @@
 // 색을 바꾸고 싶으면 여기만 고치면 모든 화면에 적용돼요.
 
 export const colors = {
-  // 메인: 숲 초록 / 서브: 호수 파랑 (차분하고 자연에서 치유받는 느낌)
-  bg: "#F7F9F6", // 화면 배경 (살짝 초록빛 도는 흰색)
-  surface: "#EDF2EC", // 연한 카드/입력창 배경
-  surfaceStrong: "#DFE7DF", // 조금 더 진한 배경 (플레이스홀더 등)
-  border: "#DCE4DC", // 테두리
-  text: "#1F2A24", // 기본 글자 (짙은 숲색)
-  textSub: "#5B6B62", // 보조 글자
-  textMuted: "#9AA79F", // 흐린 글자 (힌트, 비활성)
-  primary: "#4A7C63", // 주요 버튼, 선택 상태 (숲 초록)
-  primaryDark: "#355C48", // 누른 상태, 강조 글자
-  primarySoft: "#E4EEE7", // 선택된 칩·연한 강조 배경
-  secondary: "#4F7A94", // 서브 색 (호수 파랑): 안내, 지도, 링크
-  secondarySoft: "#E3ECF2", // 연한 파랑 배경 (안내 박스 등)
+  // 컨셉: 숲 · 대나무 · 허브 · 치유 (2026-11-23 색상 시안 2차, 메인 #0CE600)
+  bg: "#FFFFFF", // 화면 배경 (맑은 화이트)
+  surface: "#EEFCEB", // 연한 카드/입력창 배경 (아침 이슬)
+  surfaceStrong: "#DDF5D8", // 조금 더 진한 배경 (플레이스홀더 등)
+  border: "#DCEBD8", // 테두리
+  text: "#15241A", // 기본 글자 (밤숲)
+  textSub: "#4E6155", // 보조 글자
+  textMuted: "#93A698", // 흐린 글자 (힌트, 비활성)
+  brand: "#0CE600", // 메인 새잎 초록: 로고·선택 테두리·그래프처럼 글자가 안 올라가는 곳에만
+  primary: "#08851A", // 주요 버튼, 선택 상태 (숲) - 흰 글자가 잘 읽히도록 메인보다 진하게
+  primaryDark: "#0B6E1A", // 누른 상태, 흰 배경 위 초록 글자·링크 (깊은 숲)
+  primarySoft: "#D7F8D0", // 선택된 칩·연한 강조 배경 (새싹)
+  sun: "#FFC93C", // 포인트 (햇살, '마음온'의 '온')
+  secondary: "#2E86C9", // 서브 색 (맑은 호수 파랑): 안내, 지도, 링크
+  secondarySoft: "#E4F1FB", // 연한 파랑 배경 (안내 박스 등)
   onPrimary: "#FFFFFF", // 주요 버튼 위 글자
-  danger: "#C4534A",
+  danger: "#E0473C",
 };
 
 export const radius = { sm: 8, md: 12, lg: 16, xl: 22, full: 999 };
