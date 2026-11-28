@@ -58,7 +58,10 @@ const SYSTEM_PROMPT = `너는 감정 기록 앱 '마음온'의 기록 정리 도
 - 기록에 있는 내용만 써. 없는 사실이나 원인을 지어내지 마.
 - 진단, 병명, 치료·약에 대한 조언, 평가, 훈계를 하지 마.
 - "~한 하루였어요"처럼 기록을 돌아보는 문장으로 써.
+- 메모가 짧거나 없으면 감정·강도·활동만으로 짧게 써. 내용을 덧붙이려고 고민하지 말고 바로 답해.
 - 따옴표, 이모지, 머리말 없이 문장만 출력해.`;
+
+let coldStart = true; // 서버가 새로 켜진 뒤 첫 실행인지 (느린 원인 확인용 로그)
 
 // AI 정리에 쓰는 칸. 이 칸들이 바뀌었을 때만 새로 정리해요
 function contentOf(d) {
@@ -82,9 +85,13 @@ function buildUserText(d) {
   return `날짜: ${d.date}\n감정: ${emotion} (강도 ${d.intensity ?? 0}/5)\n활동: ${tags}\n메모: ${memo}`;
 }
 
-async function askGemini(apiKey, userText, systemPrompt = SYSTEM_PROMPT, wantJson = false) {
+// meta를 넘기면 걸린 시간(ms)과 토큰 사용량을 채워 줘요 (로그용)
+async function askGemini(apiKey, userText, systemPrompt = SYSTEM_PROMPT, wantJson = false, meta = {}) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
   const generationConfig = { maxOutputTokens: wantJson ? 2048 : 1024 };
+  // 한 줄 정리는 생각(thinking)을 최소로 해서 빨리 답하게 해요
+  if (!wantJson) generationConfig.thinkingConfig = { thinkingLevel: "MINIMAL" };
+  const startedAt = Date.now();
   if (wantJson) generationConfig.responseMimeType = "application/json";
   const res = await fetch(url, {
     method: "POST",
@@ -99,6 +106,8 @@ async function askGemini(apiKey, userText, systemPrompt = SYSTEM_PROMPT, wantJso
     throw new Error(`Gemini 응답 ${res.status}: ${(await res.text()).slice(0, 300)}`);
   }
   const json = await res.json();
+  meta.geminiMs = Date.now() - startedAt;
+  meta.usage = json?.usageMetadata;
   const parts = json?.candidates?.[0]?.content?.parts ?? [];
   const text = parts
     .filter((p) => !p.thought && typeof p.text === "string")
@@ -137,9 +146,13 @@ exports.summarizeDiary = onDocumentWritten(
     const snapshot = contentOf(after);
     const needsHelp = hasRiskWords(after.memo);
 
+    const wasCold = coldStart;
+    coldStart = false;
+    const startedAt = Date.now();
+    const meta = {};
     let update;
     try {
-      const summary = await askGemini(GEMINI_API_KEY.value(), buildUserText(after));
+      const summary = await askGemini(GEMINI_API_KEY.value(), buildUserText(after), SYSTEM_PROMPT, false, meta);
       update = {
         aiSummary: summary,
         aiSummaryFailed: FieldValue.delete(),
@@ -155,6 +168,17 @@ exports.summarizeDiary = onDocumentWritten(
       const now = await tx.get(ref);
       if (!now.exists || contentOf(now.data()) !== snapshot) return;
       tx.update(ref, update);
+    });
+
+    // 느린 원인 확인용: 저장→함수 도착(waitMs), Gemini(geminiMs), 전체(totalMs), 서버 새로 켜짐(coldStart)
+    logger.info("한 줄 정리 시간", {
+      memoLength: (after.memo || "").length,
+      coldStart: wasCold,
+      waitMs: event.time ? startedAt - Date.parse(event.time) : null,
+      geminiMs: meta.geminiMs,
+      totalMs: Date.now() - startedAt,
+      thoughtsTokens: meta.usage?.thoughtsTokenCount ?? 0,
+      outputTokens: meta.usage?.candidatesTokenCount ?? 0,
     });
   },
 );

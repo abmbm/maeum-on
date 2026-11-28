@@ -13,10 +13,17 @@ import {
   Text,
   View,
 } from "react-native";
-import { AppButton, Chip, EmotionIcon, Header, Screen, Stars, TextField } from "../../components";
+import { AppButton, Chip, EmotionIcon, Header, Screen, TextField } from "../../components";
 import ActionSheet from "../../components/ActionSheet";
 import DatePickerField from "../../components/DatePickerField";
-import { DAILY_TAG_ICONS, DAILY_TAGS, EMOTIONS, type EmotionId } from "../../constants/emotions";
+import IntensitySlider from "../../components/IntensitySlider";
+import {
+  DAILY_TAG_ICONS,
+  DAILY_TAGS,
+  EMOTIONS,
+  getEmotion,
+  type EmotionId,
+} from "../../constants/emotions";
 import { colors, fontSize, radius } from "../../constants/theme";
 import { useAppStore } from "../../store/AppStore";
 import { formatKoreanFull, fromDateKey, toDateKey } from "../../utils/date";
@@ -121,7 +128,12 @@ export default function DiaryEditScreen() {
             <Text style={styles.intensityValue}>{intensity} / 5</Text>
           </View>
           <View style={styles.starsBox}>
-            <Stars value={intensity} onChange={setIntensity} size={34} />
+            {/* 감정을 고르면 막대가 그 감정 색으로 채워져요 */}
+            <IntensitySlider
+              value={intensity}
+              onChange={setIntensity}
+              color={emotion ? getEmotion(emotion).color : undefined}
+            />
             <View style={styles.scaleRow}>
               <Text style={styles.scaleText}>약하게</Text>
               <Text style={styles.scaleText}>아주 강하게</Text>
@@ -225,16 +237,16 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   starsBox: {
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 16,
+    gap: 6,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
   },
   // 이 화면은 연두 배경 없이 흰 바탕 + 얇은 테두리 (날짜 칸, 메모 칸)
   outlined: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border },
-  scaleRow: { flexDirection: "row", justifyContent: "space-between", width: 230 },
+  scaleRow: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 4 },
   scaleText: { fontSize: fontSize.tiny, color: colors.textMuted },
   tagWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   bottom: {
