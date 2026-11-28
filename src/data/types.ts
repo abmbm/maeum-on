@@ -16,6 +16,14 @@ export type Diary = {
   aiNeedsHelp?: boolean; // 메모에 위험 신호 단어가 있으면 true → '도움이 필요할 때' 안내 표시
 };
 
+// 상담 준비 리포트 AI 결과 (서버 함수 generateReport가 만들어요)
+export type ReportAI = {
+  flow: string; // ② 최근 2주 감정 흐름 (2~3문장)
+  topics: string[]; // ③ 이번 상담에서 이야기해 볼 것 (최대 3개)
+  createdAt: string; // 만든 날짜 "2026-11-28"
+  notEnough: boolean; // 최근 14일 기록이 2일보다 적어서 만들지 않았으면 true
+};
+
 export type CounselingRecord = {
   id: string;
   date: string;

@@ -3,11 +3,13 @@
 // - 기관: Firestore places에서 불러오기 ✅
 // - 후기: Firestore reviews에 저장, 저장할 때 기관 성향 태그 비율도 함께 업데이트 ✅
 // - 즐겨찾기: users/{uid} 문서의 bookmarks에 저장 ✅
+// - 상담 준비 리포트 AI(감정 흐름 + 이야기해 볼 것): 서버 함수 generateReport ✅
 // 화면들은 useAppStore()만 쓰기 때문에, 이 파일 안쪽만 바꾸면 화면은 그대로 진짜 데이터를 보여줘요.
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert } from "react-native";
-import type { CounselingRecord, Diary, Place, Review } from "../data/types";
+import type { CounselingRecord, Diary, Place, ReportAI, Review } from "../data/types";
+import * as aiService from "../services/ai";
 import { getMyProfile, watchAuth } from "../services/auth";
 import * as bookmarkService from "../services/bookmarks";
 import * as counselingService from "../services/counseling";
@@ -34,6 +36,10 @@ type AppStore = {
   addReview: (r: Omit<Review, "id" | "date">) => void;
   bookmarks: string[];
   toggleBookmark: (placeId: string) => void;
+  // 상담 준비 리포트 AI (② 감정 흐름 + ③ 이야기해 볼 것)
+  reportAI: ReportAI | null;
+  reportAIStatus: "idle" | "loading" | "done" | "failed";
+  loadReportAI: (force?: boolean) => void; // 리포트 화면을 열 때 부르기. force=true면 새로 만들기
 };
 
 const AppStoreContext = createContext<AppStore | null>(null);
@@ -66,11 +72,17 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const [bookmarks, setBookmarks] = useState<string[]>([]);
 
+  const [reportAI, setReportAI] = useState<ReportAI | null>(null);
+  const [reportAIStatus, setReportAIStatus] = useState<AppStore["reportAIStatus"]>("idle");
+  const reportLoadingRef = useRef(false); // 같은 요청이 겹쳐서 두 번 나가지 않게
+
   // 로그인한 사람이 바뀌는지 지켜봐요 (로그인·로그아웃)
   useEffect(() => watchAuth((user) => setUid(user?.uid ?? null)), []);
 
-  // 로그인하면 내 즐겨찾기를 한 번 불러오고, 로그아웃하면 비워요
+  // 로그인하면 내 즐겨찾기를 한 번 불러오고, 로그아웃하면 비워요 (리포트 AI 결과도 비워요)
   useEffect(() => {
+    setReportAI(null);
+    setReportAIStatus("idle");
     if (!uid) {
       setBookmarks([]);
       return;
@@ -195,6 +207,27 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         apply(!on);
         showSaveError(e);
       });
+    },
+    reportAI,
+    reportAIStatus,
+    // 서버가 같은 날·같은 기록이면 저장해 둔 결과를 바로 돌려줘서, 화면을 열 때마다 불러도 괜찮아요
+    loadReportAI: (force = false) => {
+      if (!uid || reportLoadingRef.current) return;
+      reportLoadingRef.current = true;
+      setReportAIStatus("loading");
+      aiService
+        .getReportAI(force)
+        .then((r) => {
+          setReportAI(r);
+          setReportAIStatus("done");
+        })
+        .catch((e) => {
+          console.warn("[리포트 AI 실패]", e);
+          setReportAIStatus("failed");
+        })
+        .finally(() => {
+          reportLoadingRef.current = false;
+        });
     },
   };
 

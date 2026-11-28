@@ -9,6 +9,7 @@
 //   설정: npx firebase-tools functions:secrets:set GEMINI_API_KEY
 
 const { onDocumentWritten } = require("firebase-functions/v2/firestore");
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 const { initializeApp } = require("firebase-admin/app");
@@ -81,15 +82,17 @@ function buildUserText(d) {
   return `날짜: ${d.date}\n감정: ${emotion} (강도 ${d.intensity ?? 0}/5)\n활동: ${tags}\n메모: ${memo}`;
 }
 
-async function askGemini(apiKey, userText) {
+async function askGemini(apiKey, userText, systemPrompt = SYSTEM_PROMPT, wantJson = false) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+  const generationConfig = { maxOutputTokens: wantJson ? 2048 : 1024 };
+  if (wantJson) generationConfig.responseMimeType = "application/json";
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      systemInstruction: { parts: [{ text: systemPrompt }] },
       contents: [{ role: "user", parts: [{ text: userText }] }],
-      generationConfig: { maxOutputTokens: 1024 },
+      generationConfig,
     }),
   });
   if (!res.ok) {
@@ -107,6 +110,7 @@ async function askGemini(apiKey, userText) {
     const reason = json?.candidates?.[0]?.finishReason || json?.promptFeedback?.blockReason;
     throw new Error(`Gemini 결과가 비어 있어요 (${reason || "이유 모름"})`);
   }
+  if (wantJson) return text;
   return text.length > 120 ? `${text.slice(0, 118)}…` : text;
 }
 
@@ -152,5 +156,125 @@ exports.summarizeDiary = onDocumentWritten(
       if (!now.exists || contentOf(now.data()) !== snapshot) return;
       tx.update(ref, update);
     });
+  },
+);
+
+// ─────────────────────────────────────────────────────────────
+// [상담 준비 리포트 AI] ② 감정 흐름 + ③ 이번 상담에서 이야기해 볼 것
+// 앱의 리포트 화면이 부르면(httpsCallable "generateReport") 최근 14일 일기와 지난 상담 메모로 만들어요.
+// 같은 날·같은 기록이면 저장해 둔 결과를 다시 써서 Gemini를 여러 번 부르지 않아요.
+//   저장 위치: users/{uid}/aiReports/{오늘 날짜}
+// ─────────────────────────────────────────────────────────────
+
+const REPORT_DAYS = 14;
+const REPORT_MIN_DIARIES = 2; // 이보다 기록이 적으면 AI를 부르지 않아요
+const REPORT_DAILY_LIMIT = 10; // 한 사람이 하루에 새로 만들 수 있는 횟수 (요금 보호)
+
+const REPORT_PROMPT = `너는 감정 기록 앱 '마음온'의 상담 준비 도우미야.
+사용자가 최근 2주 동안 남긴 감정 기록과 지난 상담 메모를 읽고, 다음 상담을 준비하도록 정리해 줘.
+
+반드시 아래 JSON 모양으로만 답해:
+{"flow": "감정 흐름 정리 2~3문장", "topics": ["이야기해 볼 것 1", "이야기해 볼 것 2", "이야기해 볼 것 3"]}
+
+규칙:
+- flow: 2주 동안 감정이 어떻게 달라졌는지, 자주 나온 감정·활동이 무엇인지 기록에 근거해 해요체로 정리해.
+- topics: 상담에서 사용자가 직접 꺼내 볼 만한 이야기 3개. "~에 대해 이야기해 보기"처럼 사용자가 말할 주제로 써. 각 40자 안팎.
+- 지난 상담의 "다음에 말할 것"이 있으면 topics에 자연스럽게 반영해.
+- 기록에 있는 내용만 써. 없는 사실이나 원인을 지어내지 마.
+- 진단, 병명, 치료·약에 대한 조언, 평가, 훈계를 하지 마. 약 이야기는 "약 복용 기록" 같은 사실만 말해.
+- 이모지와 따옴표 없이.`;
+
+// 한국 시간 기준 날짜 "2026-11-28"
+function seoulDateKey(date = new Date()) {
+  return date.toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+}
+
+function parseReportJson(text) {
+  const cleaned = text.replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
+  const obj = JSON.parse(cleaned);
+  const flow = typeof obj.flow === "string" ? obj.flow.trim() : "";
+  const topics = Array.isArray(obj.topics)
+    ? obj.topics.filter((t) => typeof t === "string" && t.trim()).map((t) => t.trim()).slice(0, 3)
+    : [];
+  if (!flow || topics.length === 0) throw new Error("리포트 JSON 모양이 달라요");
+  return { flow, topics };
+}
+
+exports.generateReport = onCall(
+  { region: "asia-northeast3", secrets: [GEMINI_API_KEY], maxInstances: 5 },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) throw new HttpsError("unauthenticated", "로그인이 필요해요.");
+    const force = request.data?.force === true;
+
+    const today = seoulDateKey();
+    const from = seoulDateKey(new Date(Date.now() - (REPORT_DAYS - 1) * 24 * 60 * 60 * 1000));
+    const userRef = db.collection("users").doc(uid);
+
+    // 최근 14일 일기 (오래된 날 → 오늘)
+    const diarySnap = await userRef
+      .collection("diaries")
+      .where("date", ">=", from)
+      .where("date", "<=", today)
+      .orderBy("date", "asc")
+      .get();
+    const diaries = diarySnap.docs.map((d) => d.data());
+
+    if (diaries.length < REPORT_MIN_DIARIES) {
+      return { flow: "", topics: [], createdAt: today, notEnough: true };
+    }
+
+    // 가장 최근 상담 기록
+    const counselingSnap = await userRef
+      .collection("counselingRecords")
+      .orderBy("date", "desc")
+      .limit(1)
+      .get();
+    const lastCounseling = counselingSnap.empty ? null : counselingSnap.docs[0].data();
+
+    const lines = diaries.map((d) => {
+      const emotion = EMOTION_LABELS[d.emotion] || "보통";
+      const tags = Array.isArray(d.tags) && d.tags.length ? d.tags.join(", ") : "-";
+      const memo = (d.memo || "").trim().replace(/\s+/g, " ").slice(0, 200) || "-";
+      return `${d.date} | ${emotion} ${d.intensity ?? 0}/5 | 활동: ${tags} | 메모: ${memo}`;
+    });
+    const counselingText = lastCounseling
+      ? `지난 상담(${lastCounseling.date})\n- 얻은 것: ${(lastCounseling.insight || "-").slice(0, 300)}\n- 다음에 말할 것: ${(lastCounseling.nextTopics || "-").slice(0, 300)}`
+      : "지난 상담 기록 없음";
+    const userText = `[최근 ${REPORT_DAYS}일 감정 기록 ${diaries.length}일]\n${lines.join("\n")}\n\n[${counselingText}]`;
+
+    // 기록이 그대로면 오늘 저장해 둔 결과를 그대로 돌려줘요
+    const source = JSON.stringify({ lines, counselingText });
+    const cacheRef = userRef.collection("aiReports").doc(today);
+    const cached = await cacheRef.get();
+    const cachedData = cached.exists ? cached.data() : null;
+    if (cachedData?.flow && cachedData.source === source && !force) {
+      return { flow: cachedData.flow, topics: cachedData.topics, createdAt: today, notEnough: false };
+    }
+    const count = cachedData?.count ?? 0;
+    if (count >= REPORT_DAILY_LIMIT) {
+      if (cachedData?.flow) {
+        return { flow: cachedData.flow, topics: cachedData.topics, createdAt: today, notEnough: false };
+      }
+      throw new HttpsError("resource-exhausted", "오늘은 리포트를 더 만들 수 없어요. 내일 다시 시도해 주세요.");
+    }
+
+    let result;
+    try {
+      const text = await askGemini(GEMINI_API_KEY.value(), userText, REPORT_PROMPT, true);
+      result = parseReportJson(text);
+    } catch (error) {
+      logger.error("리포트 AI 실패", { uid, error: String(error) });
+      throw new HttpsError("internal", "AI 리포트를 만들지 못했어요. 잠시 후 다시 시도해 주세요.");
+    }
+
+    await cacheRef.set({
+      flow: result.flow,
+      topics: result.topics,
+      source,
+      count: count + 1,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return { ...result, createdAt: today, notEnough: false };
   },
 );

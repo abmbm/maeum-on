@@ -6,6 +6,7 @@ import { initializeAuth, getAuth, type Auth } from "firebase/auth";
 // @ts-ignore 타입 정의에는 없지만 React Native 환경에서는 실제로 존재함
 import { getReactNativePersistence } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
+import { getFunctions } from "firebase/functions";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const firebaseConfig = {
@@ -30,4 +31,7 @@ try {
 
 const db = getFirestore(app);
 
-export { app, auth, db };
+// 서버 함수(Cloud Functions) 연결. 함수가 서울 지역에 있어서 지역을 꼭 맞춰야 해요
+const functions = getFunctions(app, "asia-northeast3");
+
+export { app, auth, db, functions };
