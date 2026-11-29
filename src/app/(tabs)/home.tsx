@@ -1,8 +1,16 @@
 // [5] 홈 화면: 감정 캘린더
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { EmotionIcon, Fab, Screen } from "../../components";
 import MonthPicker from "../../components/MonthPicker";
 import { EMOTIONS, getEmotion, type EmotionId } from "../../constants/emotions";
@@ -72,6 +80,23 @@ export default function HomeScreen() {
 
   const moveMonth = (delta: number) => setCursor(new Date(year, month + delta, 1));
 
+  // 달력을 좌우로 밀면 이전/다음 달 (날짜를 톡 누르는 건 그대로 동작)
+  const moveRef = useRef(moveMonth);
+  moveRef.current = moveMonth;
+  const swipe = useRef(
+    PanResponder.create({
+      // 가로로 20 이상, 세로보다 확실히 많이 움직였을 때만 '밀기'로 인식
+      onMoveShouldSetPanResponderCapture: (_, g) =>
+        Math.abs(g.dx) > 20 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderRelease: (_, g) => {
+        if (g.dx < -50)
+          moveRef.current(1); // 왼쪽으로 밀기 → 다음 달
+        else if (g.dx > 50) moveRef.current(-1); // 오른쪽으로 밀기 → 이전 달
+      },
+    }),
+  ).current;
+
   return (
     <Screen edges={["top"]}>
       <ScrollView contentContainerStyle={styles.container}>
@@ -115,8 +140,8 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* 요일 */}
-        <View style={styles.grid}>
+        {/* 요일 + 날짜 (좌우로 밀면 달이 바뀌어요) */}
+        <View style={styles.grid} {...swipe.panHandlers}>
           {WEEKDAYS.map((w) => (
             <View key={w} style={styles.cell}>
               <Text style={styles.weekday}>{w}</Text>

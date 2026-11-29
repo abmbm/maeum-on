@@ -3,7 +3,7 @@
 // - 캘린더 빈 날짜: 그날 기록 (date 파라미터)
 // - 일기 상세의 수정 버튼: 기존 기록 수정 (id 파라미터)
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { type ComponentRef, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -39,6 +39,13 @@ export default function DiaryEditScreen() {
   const [intensity, setIntensity] = useState(existing?.intensity ?? 3);
   const [tags, setTags] = useState<string[]>(existing?.tags ?? []);
   const [memo, setMemo] = useState(existing?.memo ?? "");
+  const [sliding, setSliding] = useState(false);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  // 슬라이더를 미는 동안 스크롤 잠그기 (화면 다시 그리기를 기다리지 않고 즉시)
+  const lockScroll = (on: boolean) => {
+    scrollRef.current?.setNativeProps({ scrollEnabled: !on });
+    setSliding(on);
+  };
   // "이 날짜에 이미 기록이 있어요" 창 열림 여부
   const [overwriteOpen, setOverwriteOpen] = useState(false);
   // "지금 기분을 선택해 주세요" 창 열림 여부
@@ -87,7 +94,12 @@ export default function DiaryEditScreen() {
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          ref={scrollRef}
+          scrollEnabled={!sliding}
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+        >
           {/* 기록 날짜: 누르면 달력 (오늘 이후는 못 고름) */}
           <DatePickerField
             value={pickedDate}
@@ -113,7 +125,11 @@ export default function DiaryEditScreen() {
                   ]}
                   accessibilityState={{ selected }}
                 >
-                  <EmotionIcon id={e.id} size={24} color={selected ? colors.text : colors.textSub} />
+                  <EmotionIcon
+                    id={e.id}
+                    size={24}
+                    color={selected ? colors.text : colors.textSub}
+                  />
                   <Text style={[styles.emotionLabel, selected && styles.emotionLabelOn]}>
                     {e.label}
                   </Text>
@@ -133,6 +149,7 @@ export default function DiaryEditScreen() {
               value={intensity}
               onChange={setIntensity}
               color={emotion ? getEmotion(emotion).color : undefined}
+              onSlidingChange={lockScroll}
             />
             <View style={styles.scaleRow}>
               <Text style={styles.scaleText}>약하게</Text>

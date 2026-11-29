@@ -1,11 +1,19 @@
 // [10] 상담 준비 리포트 (최근 2주 기록 요약)
-// AI 문장은 지금 예시 데이터예요. 2단계에서 Gemini 결과로 교체할 예정이에요.
+// AI 문장(감정 흐름 · 이야기해 볼 것)은 서버(Cloud Functions)가 Gemini로 만들어요 → loadReportAI
 import { Ionicons } from "@expo/vector-icons";
-import { ScrollView, Share, StyleSheet, Pressable, Text, View } from "react-native";
+import { useEffect } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { EmotionIcon, Header, Screen } from "../../components";
 import { getEmotion, type EmotionId } from "../../constants/emotions";
 import { colors, fontSize, radius } from "../../constants/theme";
-import { MOCK_REPORT_SUGGESTIONS } from "../../data/mock";
 import { useAppStore } from "../../store/AppStore";
 import { daysAgo, formatDot, fromDateKey } from "../../utils/date";
 
@@ -23,8 +31,24 @@ function mostFrequent<T>(items: T[]): { value: T; count: number } | null {
   return best;
 }
 
+// "AI 요약" 배지
+function AiBadge() {
+  return (
+    <View style={styles.aiBadge}>
+      <Text style={styles.aiBadgeText}>AI 요약</Text>
+    </View>
+  );
+}
+
 export default function ReportScreen() {
-  const { diaries, counselingRecords, getPlace } = useAppStore();
+  const { diaries, counselingRecords, getPlace, reportAI, reportAIStatus, loadReportAI } =
+    useAppStore();
+
+  // 화면을 열면 AI 리포트 불러오기 (이미 만든 게 있으면 그걸 써요)
+  useEffect(() => {
+    loadReportAI();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // 최근 14일 날짜 목록 (오래된 날 → 오늘)
   const days = Array.from({ length: DAYS }, (_, i) => daysAgo(DAYS - 1 - i));
@@ -41,16 +65,23 @@ export default function ReportScreen() {
 
   const rangeText = `최근 2주 (${formatDot(fromDateKey(start))} ~ ${formatDot(fromDateKey(end))})`;
 
-  // 공유 문장: 실제 기록 요약 + (예시) 이야기해 볼 것
+  const aiLoading = reportAIStatus === "loading" || (reportAIStatus === "idle" && !reportAI);
+  const aiFailed = reportAIStatus === "failed" && !reportAI;
+  const topics = reportAI?.topics ?? [];
+
+  // 공유 문장: 실제 기록 요약 + AI 문장(있을 때만)
   const handleShare = () => {
     const summary = topEmotion
       ? `기록한 날: ${recent.length}일 / 주요 감정: ${getEmotion(topEmotion.value).label} ${topEmotion.count}회` +
         (topTag ? ` / 주요 활동: ${topTag.value}` : "")
       : "최근 2주 기록이 없어요.";
+    const flow = reportAI?.flow ? `\n\n감정 흐름 (AI 요약)\n${reportAI.flow}` : "";
+    const talk =
+      topics.length > 0
+        ? `\n\n이번 상담에서 이야기해 볼 것 (AI 요약)\n${topics.map((s, i) => `${i + 1}. ${s}`).join("\n")}`
+        : "";
     Share.share({
-      message: `[마음온 상담 준비 리포트]\n${rangeText}\n${summary}\n\n이번 상담에서 이야기해 볼 것 (예시)\n${MOCK_REPORT_SUGGESTIONS.map(
-        (s, i) => `${i + 1}. ${s}`,
-      ).join("\n")}`,
+      message: `[마음온 상담 준비 리포트]\n${rangeText}\n${summary}${flow}${talk}\n\n※ AI가 기록을 요약한 것이며 진단이 아니에요.`,
     });
   };
 
@@ -115,12 +146,37 @@ export default function ReportScreen() {
                 })}
               </View>
               <Text style={styles.chartHint}>
-                막대 높이와 숫자는 감정 강도(1~5), 색은 감정 종류예요. 회색 짧은 막대는 기록이 없는
+                막대 높이와 숫자는 감정 강도(0~5), 색은 감정 종류예요. 회색 짧은 막대는 기록이 없는
                 날이에요.
               </Text>
             </>
           )}
         </View>
+
+        {/* AI ② 감정 흐름 (그래프 바로 아래) */}
+        {recent.length > 0 && (
+          <View style={styles.flowCard}>
+            <View style={styles.flowHead}>
+              <AiBadge />
+              <Text style={styles.flowTitle}>이번 2주 감정 흐름</Text>
+            </View>
+            {aiLoading ? (
+              <View style={styles.aiRow}>
+                <ActivityIndicator size="small" color={colors.textSub} />
+                <Text style={styles.aiWaiting}>AI가 기록을 정리하고 있어요…</Text>
+              </View>
+            ) : aiFailed ? (
+              <View style={styles.aiRow}>
+                <Text style={styles.aiWaiting}>정리하지 못했어요</Text>
+                <Pressable onPress={() => loadReportAI(true)} hitSlop={10}>
+                  <Text style={styles.aiLink}>다시 시도</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Text style={styles.flowText}>{reportAI?.flow}</Text>
+            )}
+          </View>
+        )}
 
         {/* 가장 많이 기록된 것 */}
         <Text style={styles.section}>가장 많이 기록된 것</Text>
@@ -159,26 +215,50 @@ export default function ReportScreen() {
           </View>
         )}
 
-        {/* 이번 상담에서 이야기해 볼 것 (지금은 예시 문장) */}
+        {/* AI ③ 이번 상담에서 이야기해 볼 것 */}
         <View style={styles.sectionRow}>
           <Text style={[styles.section, styles.inRow]}>이번 상담에서 이야기해 볼 것</Text>
-          <View style={styles.sampleBadge}>
-            <Text style={styles.sampleBadgeText}>예시</Text>
-          </View>
+          <AiBadge />
         </View>
-        <Text style={styles.sampleNote}>
-          지금은 예시 문장이에요. 2단계에서 내 기록을 바탕으로 AI가 만들어 줄 예정이에요.
-        </Text>
-        {MOCK_REPORT_SUGGESTIONS.map((text, i) => (
-          <View key={text} style={[styles.suggestion, i === 0 && styles.suggestionFirst]}>
-            <View style={[styles.num, i === 0 && styles.numFirst]}>
-              <Text style={[styles.numText, i === 0 && { color: colors.text }]}>{i + 1}</Text>
-            </View>
-            <Text style={[styles.suggestionText, i === 0 && { color: colors.onPrimary }]}>
-              {text}
-            </Text>
+        {recent.length === 0 && !lastCounseling ? (
+          <Text style={styles.sampleNote}>
+            감정 기록이나 상담 기록이 쌓이면 AI가 이야기해 볼 것을 정리해 줘요.
+          </Text>
+        ) : aiLoading ? (
+          <View style={[styles.aiRow, styles.aiBox]}>
+            <ActivityIndicator size="small" color={colors.textSub} />
+            <Text style={styles.aiWaiting}>내 기록을 바탕으로 정리하고 있어요…</Text>
           </View>
-        ))}
+        ) : aiFailed || topics.length === 0 ? (
+          <View style={[styles.aiRow, styles.aiBox]}>
+            <Text style={styles.aiWaiting}>정리하지 못했어요</Text>
+            <Pressable onPress={() => loadReportAI(true)} hitSlop={10}>
+              <Text style={styles.aiLink}>다시 시도</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            {topics.map((text, i) => (
+              <View
+                key={`${i}-${text}`}
+                style={[styles.suggestion, i === 0 && styles.suggestionFirst]}
+              >
+                <View style={[styles.num, i === 0 && styles.numFirst]}>
+                  <Text style={[styles.numText, i === 0 && { color: colors.text }]}>{i + 1}</Text>
+                </View>
+                <Text style={[styles.suggestionText, i === 0 && { color: colors.onPrimary }]}>
+                  {text}
+                </Text>
+              </View>
+            ))}
+            <View style={styles.aiFooter}>
+              <Text style={styles.aiNote}>AI가 기록을 요약한 것이며 진단이 아니에요</Text>
+              <Pressable onPress={() => loadReportAI(true)} hitSlop={10}>
+                <Text style={styles.aiLink}>새로 정리</Text>
+              </Pressable>
+            </View>
+          </>
+        )}
 
         {/* 지난 상담 메모 */}
         {lastCounseling?.nextTopics ? (
@@ -232,6 +312,37 @@ const styles = StyleSheet.create({
   barLabelToday: { fontWeight: "800", color: colors.text },
   barWeek: { fontSize: 8, color: colors.textMuted },
   chartHint: { fontSize: fontSize.tiny, lineHeight: 16, color: colors.textMuted },
+  // AI 공통
+  aiBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.full,
+    backgroundColor: colors.primary,
+  },
+  aiBadgeText: { fontSize: fontSize.tiny, fontWeight: "700", color: colors.onPrimary },
+  aiRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  aiBox: { padding: 16, borderRadius: radius.md, backgroundColor: colors.surface },
+  aiWaiting: { flex: 1, fontSize: fontSize.small, lineHeight: 20, color: colors.textSub },
+  aiLink: { fontSize: fontSize.tiny + 1, fontWeight: "700", color: colors.text },
+  aiFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 2,
+  },
+  aiNote: { flex: 1, fontSize: fontSize.tiny, color: colors.textMuted },
+  // 감정 흐름 카드
+  flowCard: {
+    marginTop: 12,
+    padding: 16,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 10,
+  },
+  flowHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  flowTitle: { fontSize: fontSize.small, fontWeight: "700", color: colors.text },
+  flowText: { fontSize: fontSize.small + 1, lineHeight: 22, color: colors.text },
   statRow: { flexDirection: "row", gap: 10 },
   statCard: {
     flex: 1,
@@ -255,14 +366,6 @@ const styles = StyleSheet.create({
   statValueRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   statValue: { fontSize: fontSize.small + 1, fontWeight: "800", color: colors.text },
   statNone: { fontSize: fontSize.small, color: colors.textMuted },
-  sampleBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  sampleBadgeText: { fontSize: fontSize.tiny, fontWeight: "700", color: colors.textSub },
   sampleNote: {
     fontSize: fontSize.tiny + 1,
     lineHeight: 18,
