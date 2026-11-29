@@ -1,9 +1,10 @@
 // [11] 지도 탐색
 // 카카오맵(WebView) 위에 기관 마커를 띄우고, 마커를 누르면 아래 카드가 바뀌어요.
-// 오른쪽 위 버튼을 누르면 내 현재 위치를 표시하고 그쪽으로 지도를 옮겨요.
+// 위쪽 왼쪽: AI 추천 / 위쪽 오른쪽: 내 위치
+// 추천 화면의 "지도에서 보기" → 추천 기관만 표시 (focusId, ids)
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -58,6 +59,7 @@ type Notice = "permission" | "locateFail" | "farAway" | null;
 
 export default function MapScreen() {
   const { places, bookmarks, toggleBookmark } = useAppStore();
+  const { focusId, ids } = useLocalSearchParams<{ focusId?: string; ids?: string }>();
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -67,6 +69,17 @@ export default function MapScreen() {
   const [notice, setNotice] = useState<Notice>(null);
   const [toast, setToast] = useState<ToastMessage>(null);
   const [cardHeight, setCardHeight] = useState(0); // 알림을 카드 바로 위에 띄우려고 재요
+  const [recIds, setRecIds] = useState<string[] | null>(null); // AI 추천 기관만 보기
+
+  // 추천 화면에서 "지도에서 보기"로 오면: 추천 기관만 보이게 + 고른 기관으로 이동
+  useEffect(() => {
+    if (ids) setRecIds(ids.split(",").filter(Boolean));
+    if (!focusId) return;
+    const p = places.find((x) => x.id === focusId);
+    if (!p) return;
+    setSelectedId(p.id);
+    setFocus({ lat: p.lat, lng: p.lng, id: Date.now() });
+  }, [focusId, ids, places]);
 
   // 즐겨찾기 누르면 바뀐 결과를 잠깐 알려줘요
   const handleBookmark = (id: string) => {
@@ -149,8 +162,14 @@ export default function MapScreen() {
   const toggleFilter = (f: string) =>
     setFilters((prev) => (prev.includes(f) ? prev.filter((x) => x !== f) : [...prev, f]));
 
+  const clearRec = () => {
+    setRecIds(null);
+    router.setParams({ focusId: undefined, ids: undefined });
+  };
+
   const typeFilters = filters.filter((f) => f !== NIGHT);
   const visible = places.filter((p: Place) => {
+    if (recIds && !recIds.includes(p.id)) return false;
     if (typeFilters.length > 0 && !typeFilters.includes(p.type)) return false;
     if (filters.includes(NIGHT) && !p.nightWeekend) return false;
     if (query && !p.name.includes(query) && !p.address.includes(query)) return false;
@@ -160,7 +179,7 @@ export default function MapScreen() {
   const selected = visible.find((p) => p.id === selectedId) ?? visible[0] ?? null;
 
   return (
-    <Screen edges={["top"]} style={{ backgroundColor: colors.surfaceStrong }}>
+    <Screen edges={["top"]} style={{ backgroundColor: colors.bg }}>
       {/* 지도 영역 */}
       <View style={StyleSheet.absoluteFill}>
         <KakaoMap
@@ -199,18 +218,39 @@ export default function MapScreen() {
             />
           ))}
         </ScrollView>
-        <Pressable
-          onPress={goToMyLocation}
-          disabled={locating}
-          style={styles.locateButton}
-          accessibilityLabel="내 위치로 이동"
-        >
-          {locating ? (
-            <ActivityIndicator size="small" color={colors.text} />
-          ) : (
-            <Ionicons name="locate" size={22} color={colors.text} />
-          )}
-        </Pressable>
+
+        {/* 왼쪽: AI 추천 (+ 추천만 보는 중이면 전체 보기) / 오른쪽: 내 위치 */}
+        <View style={styles.toolRow}>
+          <View style={styles.toolLeft}>
+            <Pressable
+              onPress={() => router.push("/recommend")}
+              style={({ pressed }) => [styles.aiButton, pressed && { opacity: 0.85 }]}
+              accessibilityLabel="나에게 맞는 기관 AI 추천 받기"
+            >
+              <Ionicons name="sparkles" size={15} color={colors.onPrimary} />
+              <Text style={styles.aiButtonText}>
+                {recIds ? `AI 추천 ${recIds.length}곳` : "AI 추천"}
+              </Text>
+            </Pressable>
+            {recIds && (
+              <Pressable onPress={clearRec} style={styles.allButton} hitSlop={6}>
+                <Text style={styles.allButtonText}>전체 보기</Text>
+              </Pressable>
+            )}
+          </View>
+          <Pressable
+            onPress={goToMyLocation}
+            disabled={locating}
+            style={styles.locateButton}
+            accessibilityLabel="내 위치로 이동"
+          >
+            {locating ? (
+              <ActivityIndicator size="small" color={colors.text} />
+            ) : (
+              <Ionicons name="locate" size={22} color={colors.text} />
+            )}
+          </Pressable>
+        </View>
       </View>
 
       {/* 선택한 기관 카드 */}
@@ -317,8 +357,37 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, fontSize: fontSize.body - 1, color: colors.text },
   filters: { gap: 8, paddingRight: 16 },
+  toolRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  toolLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
+  aiButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    backgroundColor: colors.primary,
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  aiButtonText: { fontSize: fontSize.small + 1, fontWeight: "800", color: colors.onPrimary },
+  allButton: {
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    justifyContent: "center",
+    backgroundColor: colors.bg,
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  allButtonText: { fontSize: fontSize.small, fontWeight: "700", color: colors.text },
   locateButton: {
-    alignSelf: "flex-end",
     width: 44,
     height: 44,
     borderRadius: 22,
