@@ -175,8 +175,10 @@ export default function MapScreen() {
     if (query && !p.name.includes(query) && !p.address.includes(query)) return false;
     return true;
   });
-  // 고른 기관이 없거나(처음 열 때, 기관 목록이 늦게 올 때) 필터로 사라지면 → 보이는 첫 기관을 보여줘요
-  const selected = visible.find((p) => p.id === selectedId) ?? visible[0] ?? null;
+  // 기관 카드는 마커를 눌렀을 때만 보여줘요. 검색어를 입력했을 때는 찾은 첫 기관을 보여줘요
+  // (처음 열 때는 카드 없이 지도만 보여요)
+  const selected =
+    visible.find((p) => p.id === selectedId) ?? (query.trim() ? (visible[0] ?? null) : null);
 
   return (
     <Screen edges={["top"]} style={{ backgroundColor: colors.bg }}>
@@ -301,14 +303,18 @@ export default function MapScreen() {
             onPress={() => router.push({ pathname: "/place/[id]", params: { id: selected.id } })}
           />
         </View>
-      ) : (
+      ) : visible.length === 0 ? (
         <View style={styles.card}>
           <Text style={styles.emptyText}>조건에 맞는 기관이 없어요. 필터를 바꿔 보세요.</Text>
         </View>
-      )}
+      ) : null}
 
       {/* 즐겨찾기 추가·해제 알림 (카드 바로 위에 잠깐 떠요) */}
-      <Toast message={toast} bottom={16 + cardHeight + 12} onHide={() => setToast(null)} />
+      <Toast
+        message={toast}
+        bottom={selected ? 16 + cardHeight + 12 : 24}
+        onHide={() => setToast(null)}
+      />
 
       {/* 안내 창 (옆으로 밀거나 바깥을 누르면 닫혀요) */}
       <ActionSheet

@@ -88,11 +88,11 @@ export default function MyScreen() {
         <MenuRow label="내가 쓴 후기" onPress={() => router.push("/mypage/reviews")} />
 
         <Text style={styles.group}>앱 설정</Text>
-        <MenuRow label="기록 알림 설정" onPress={() => soon("기록 알림 설정")} />
-        <MenuRow label="앱 잠금 설정" onPress={() => soon("앱 잠금 설정")} />
+        <MenuRow label="기록 알림 설정" onPress={() => router.push("/mypage/notify")} />
+        <MenuRow label="앱 잠금 설정" onPress={() => router.push("/mypage/lock")} />
 
         <Text style={styles.group}>계정</Text>
-        <MenuRow label="개인정보 및 데이터 관리" onPress={() => soon("개인정보 및 데이터 관리")} />
+        <MenuRow label="개인정보 및 데이터 관리" onPress={() => router.push("/mypage/privacy")} />
         <Pressable style={styles.menuRow} onPress={() => setNotice({ type: "logout" })}>
           <Text style={[styles.menuLabel, { color: colors.textSub }]}>로그아웃</Text>
         </Pressable>

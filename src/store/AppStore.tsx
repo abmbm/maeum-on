@@ -4,22 +4,37 @@
 // - 후기: Firestore reviews에 저장, 저장할 때 기관 성향 태그 비율도 함께 업데이트 ✅
 // - 즐겨찾기: users/{uid} 문서의 bookmarks에 저장 ✅
 // - 상담 준비 리포트 AI(감정 흐름 + 이야기해 볼 것): 서버 함수 generateReport ✅
+// - 나에게 맞는 전문가 추천: 선호 스타일은 users/{uid}의 stylePrefs, 매칭률은 기관 후기 통계로 계산 ✅
 // 화면들은 useAppStore()만 쓰기 때문에, 이 파일 안쪽만 바꾸면 화면은 그대로 진짜 데이터를 보여줘요.
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert } from "react-native";
-import type { CounselingRecord, Diary, Place, ReportAI, Review } from "../data/types";
+import type {
+  CounselingRecord,
+  Diary,
+  Place,
+  Recommendation,
+  ReportAI,
+  Review,
+} from "../data/types";
 import * as aiService from "../services/ai";
-import { getMyProfile, watchAuth } from "../services/auth";
+import * as accountService from "../services/account";
+import * as appLockService from "../services/appLock";
+import { getMyProfile, toKoreanError, watchAuth } from "../services/auth";
 import * as bookmarkService from "../services/bookmarks";
 import * as counselingService from "../services/counseling";
 import * as diaryService from "../services/diary";
 import * as placesService from "../services/places";
+import * as recommendService from "../services/recommend";
+import * as reminderService from "../services/reminder";
 import * as reviewService from "../services/review";
 import { daysAgo, toDateKey } from "../utils/date";
 
 type AppStore = {
   nickname: string;
+  account: { email: string; joinedAt: string; consentAt: string }; // 개인정보 화면용
+  // 회원 탈퇴: 비밀번호 확인 → 내 기록 삭제(후기는 익명으로 남김) → 계정 삭제. 실패하면 한국어 메시지로 에러를 던져요
+  deleteAccount: (password: string) => Promise<void>;
   diaries: Diary[];
   diariesLoading: boolean; // 일기를 처음 불러오는 중인지 (로딩 화면용)
   streakDays: number; // 연속 기록 일수 (마이페이지용)
@@ -40,6 +55,10 @@ type AppStore = {
   reportAI: ReportAI | null;
   reportAIStatus: "idle" | "loading" | "done" | "failed";
   loadReportAI: (force?: boolean) => void; // 리포트 화면을 열 때 부르기. force=true면 새로 만들기
+  // 나에게 맞는 전문가 추천
+  stylePrefs: string[]; // 내가 고른 선호 스타일 태그 (후기 5축 글자와 같아요)
+  saveStylePrefs: (tags: string[]) => void;
+  recommendPlaces: () => Recommendation[]; // 매칭률 높은 순 (후기 없는 기관은 0%)
 };
 
 const AppStoreContext = createContext<AppStore | null>(null);
@@ -63,6 +82,9 @@ function showSaveError(error: unknown) {
 export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [uid, setUid] = useState<string | null>(null);
   const [nickname, setNickname] = useState("");
+  const [email, setEmail] = useState("");
+  const [joinedAt, setJoinedAt] = useState("");
+  const [consentAt, setConsentAt] = useState("");
   const [diaries, setDiaries] = useState<Diary[]>([]);
   const [diariesLoading, setDiariesLoading] = useState(true);
 
@@ -71,13 +93,21 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [reviews, setReviews] = useState<Review[]>([]);
 
   const [bookmarks, setBookmarks] = useState<string[]>([]);
+  const [stylePrefs, setStylePrefs] = useState<string[]>([]);
 
   const [reportAI, setReportAI] = useState<ReportAI | null>(null);
   const [reportAIStatus, setReportAIStatus] = useState<AppStore["reportAIStatus"]>("idle");
   const reportLoadingRef = useRef(false); // 같은 요청이 겹쳐서 두 번 나가지 않게
 
   // 로그인한 사람이 바뀌는지 지켜봐요 (로그인·로그아웃)
-  useEffect(() => watchAuth((user) => setUid(user?.uid ?? null)), []);
+  useEffect(
+    () =>
+      watchAuth((user) => {
+        setUid(user?.uid ?? null);
+        setEmail(user?.email ?? "");
+      }),
+    [],
+  );
 
   // 로그인하면 내 즐겨찾기를 한 번 불러오고, 로그아웃하면 비워요 (리포트 AI 결과도 비워요)
   useEffect(() => {
@@ -85,12 +115,17 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setReportAIStatus("idle");
     if (!uid) {
       setBookmarks([]);
+      setStylePrefs([]);
       return;
     }
     bookmarkService
       .getMyBookmarks()
       .then(setBookmarks)
       .catch((e) => console.warn("[즐겨찾기 불러오기 실패]", e));
+    recommendService
+      .getMyStylePrefs()
+      .then(setStylePrefs)
+      .catch((e) => console.warn("[선호 스타일 불러오기 실패]", e));
   }, [uid]);
 
   // 기관 목록은 로그인한 사람만 읽을 수 있어서, 로그인한 뒤 한 번 불러와요
@@ -135,7 +170,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
     setDiariesLoading(true);
     getMyProfile()
-      .then((profile) => setNickname(profile?.nickname ?? ""))
+      .then((profile) => {
+        setNickname(profile?.nickname ?? "");
+        setJoinedAt(profile?.joinedAt ?? "");
+        setConsentAt(profile?.consentAt ?? "");
+      })
       .catch((e) => console.warn("[프로필 불러오기 실패]", e));
     return diaryService.watchMyDiaries(
       uid,
@@ -152,6 +191,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const store: AppStore = {
     nickname,
+    account: { email, joinedAt, consentAt },
+    deleteAccount: async (password) => {
+      try {
+        await accountService.deleteMyAccount(password);
+      } catch (e) {
+        console.warn("[회원 탈퇴 실패]", e);
+        throw new Error(toKoreanError(e));
+      }
+      // 이 휴대폰에 남은 설정도 정리 (실패해도 탈퇴는 이미 끝났으니 넘어가요)
+      await reminderService.clearReminder().catch(() => {});
+      await appLockService.setAppLockOn(false).catch(() => {});
+    },
     diaries,
     diariesLoading,
     streakDays: countStreak(diaries),
@@ -188,7 +239,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         .then((stats) =>
           setPlaces((prev) =>
             prev.map((p) =>
-              p.id === r.placeId ? { ...p, styleStats: stats.styleStats, topTags: stats.topTags } : p,
+              p.id === r.placeId
+                ? {
+                    ...p,
+                    styleStats: stats.styleStats,
+                    topTags: stats.topTags,
+                    styleCounts: stats.styleCounts, // 추천 매칭률도 바로 바뀌게
+                    reviewCount: stats.reviewCount,
+                  }
+                : p,
             ),
           ),
         )
@@ -208,6 +267,17 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         showSaveError(e);
       });
     },
+    stylePrefs,
+    // 화면에 먼저 반영하고 저장해요. 저장에 실패하면 원래대로 되돌려요
+    saveStylePrefs: (tags) => {
+      const prev = stylePrefs;
+      setStylePrefs(tags);
+      recommendService.saveMyStylePrefs(tags).catch((e) => {
+        setStylePrefs(prev);
+        showSaveError(e);
+      });
+    },
+    recommendPlaces: () => recommendService.recommendPlaces(places, stylePrefs),
     reportAI,
     reportAIStatus,
     // 서버가 같은 날·같은 기록이면 저장해 둔 결과를 바로 돌려줘서, 화면을 열 때마다 불러도 괜찮아요
