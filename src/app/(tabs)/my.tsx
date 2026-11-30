@@ -89,7 +89,7 @@ export default function MyScreen() {
 
         <Text style={styles.group}>앱 설정</Text>
         <MenuRow label="기록 알림 설정" onPress={() => soon("기록 알림 설정")} />
-        <MenuRow label="앱 잠금 설정" onPress={() => soon("앱 잠금 설정")} />
+        <MenuRow label="앱 잠금 설정" onPress={() => router.push("/mypage/lock")} />
 
         <Text style={styles.group}>계정</Text>
         <MenuRow label="개인정보 및 데이터 관리" onPress={() => soon("개인정보 및 데이터 관리")} />

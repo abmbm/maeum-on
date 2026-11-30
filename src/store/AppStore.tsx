@@ -4,17 +4,26 @@
 // - 후기: Firestore reviews에 저장, 저장할 때 기관 성향 태그 비율도 함께 업데이트 ✅
 // - 즐겨찾기: users/{uid} 문서의 bookmarks에 저장 ✅
 // - 상담 준비 리포트 AI(감정 흐름 + 이야기해 볼 것): 서버 함수 generateReport ✅
+// - 나에게 맞는 전문가 추천: 선호 스타일은 users/{uid}의 stylePrefs, 매칭률은 기관 후기 통계로 계산 ✅
 // 화면들은 useAppStore()만 쓰기 때문에, 이 파일 안쪽만 바꾸면 화면은 그대로 진짜 데이터를 보여줘요.
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert } from "react-native";
-import type { CounselingRecord, Diary, Place, ReportAI, Review } from "../data/types";
+import type {
+  CounselingRecord,
+  Diary,
+  Place,
+  Recommendation,
+  ReportAI,
+  Review,
+} from "../data/types";
 import * as aiService from "../services/ai";
 import { getMyProfile, watchAuth } from "../services/auth";
 import * as bookmarkService from "../services/bookmarks";
 import * as counselingService from "../services/counseling";
 import * as diaryService from "../services/diary";
 import * as placesService from "../services/places";
+import * as recommendService from "../services/recommend";
 import * as reviewService from "../services/review";
 import { daysAgo, toDateKey } from "../utils/date";
 
@@ -40,6 +49,10 @@ type AppStore = {
   reportAI: ReportAI | null;
   reportAIStatus: "idle" | "loading" | "done" | "failed";
   loadReportAI: (force?: boolean) => void; // 리포트 화면을 열 때 부르기. force=true면 새로 만들기
+  // 나에게 맞는 전문가 추천
+  stylePrefs: string[]; // 내가 고른 선호 스타일 태그 (후기 5축 글자와 같아요)
+  saveStylePrefs: (tags: string[]) => void;
+  recommendPlaces: () => Recommendation[]; // 매칭률 높은 순 (후기 없는 기관은 0%)
 };
 
 const AppStoreContext = createContext<AppStore | null>(null);
@@ -71,6 +84,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [reviews, setReviews] = useState<Review[]>([]);
 
   const [bookmarks, setBookmarks] = useState<string[]>([]);
+  const [stylePrefs, setStylePrefs] = useState<string[]>([]);
 
   const [reportAI, setReportAI] = useState<ReportAI | null>(null);
   const [reportAIStatus, setReportAIStatus] = useState<AppStore["reportAIStatus"]>("idle");
@@ -85,12 +99,17 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setReportAIStatus("idle");
     if (!uid) {
       setBookmarks([]);
+      setStylePrefs([]);
       return;
     }
     bookmarkService
       .getMyBookmarks()
       .then(setBookmarks)
       .catch((e) => console.warn("[즐겨찾기 불러오기 실패]", e));
+    recommendService
+      .getMyStylePrefs()
+      .then(setStylePrefs)
+      .catch((e) => console.warn("[선호 스타일 불러오기 실패]", e));
   }, [uid]);
 
   // 기관 목록은 로그인한 사람만 읽을 수 있어서, 로그인한 뒤 한 번 불러와요
@@ -188,7 +207,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         .then((stats) =>
           setPlaces((prev) =>
             prev.map((p) =>
-              p.id === r.placeId ? { ...p, styleStats: stats.styleStats, topTags: stats.topTags } : p,
+              p.id === r.placeId
+                ? {
+                    ...p,
+                    styleStats: stats.styleStats,
+                    topTags: stats.topTags,
+                    styleCounts: stats.styleCounts, // 추천 매칭률도 바로 바뀌게
+                    reviewCount: stats.reviewCount,
+                  }
+                : p,
             ),
           ),
         )
@@ -208,6 +235,17 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         showSaveError(e);
       });
     },
+    stylePrefs,
+    // 화면에 먼저 반영하고 저장해요. 저장에 실패하면 원래대로 되돌려요
+    saveStylePrefs: (tags) => {
+      const prev = stylePrefs;
+      setStylePrefs(tags);
+      recommendService.saveMyStylePrefs(tags).catch((e) => {
+        setStylePrefs(prev);
+        showSaveError(e);
+      });
+    },
+    recommendPlaces: () => recommendService.recommendPlaces(places, stylePrefs),
     reportAI,
     reportAIStatus,
     // 서버가 같은 날·같은 기록이면 저장해 둔 결과를 바로 돌려줘서, 화면을 열 때마다 불러도 괜찮아요

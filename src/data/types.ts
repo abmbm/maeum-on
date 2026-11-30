@@ -45,6 +45,15 @@ export type Place = {
   styleStats: { label: string; percent: number }[];
   lat: number; // 위도 (예: 37.5145)
   lng: number; // 경도 (예: 127.1059)
+  styleCounts?: Record<string, number>; // 태그별 고른 후기 수 (추천 매칭률 계산용)
+  reviewCount?: number; // 전체 후기 수
+};
+
+// 나에게 맞는 전문가 추천 결과 한 줄
+export type Recommendation = {
+  place: Place;
+  match: number; // 매칭률 0~100 (나와 맞을 가능성, 평점 아님)
+  matchedTags: string[]; // 내가 고른 태그 중 이 기관 후기에 나온 것
 };
 
 export type Review = {
