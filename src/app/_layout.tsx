@@ -3,7 +3,11 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import AppLockGate from "../components/AppLockGate";
 import { colors } from "../constants/theme";
+import { configureNotifications } from "../services/reminder";
 import { AppStoreProvider } from "../store/AppStore";
+
+// 앱이 켜져 있을 때 온 기록 알림도 배너로 보이게
+configureNotifications();
 
 export default function RootLayout() {
   return (

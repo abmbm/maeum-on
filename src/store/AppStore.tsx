@@ -18,17 +18,23 @@ import type {
   Review,
 } from "../data/types";
 import * as aiService from "../services/ai";
-import { getMyProfile, watchAuth } from "../services/auth";
+import * as accountService from "../services/account";
+import * as appLockService from "../services/appLock";
+import { getMyProfile, toKoreanError, watchAuth } from "../services/auth";
 import * as bookmarkService from "../services/bookmarks";
 import * as counselingService from "../services/counseling";
 import * as diaryService from "../services/diary";
 import * as placesService from "../services/places";
 import * as recommendService from "../services/recommend";
+import * as reminderService from "../services/reminder";
 import * as reviewService from "../services/review";
 import { daysAgo, toDateKey } from "../utils/date";
 
 type AppStore = {
   nickname: string;
+  account: { email: string; joinedAt: string; consentAt: string }; // 개인정보 화면용
+  // 회원 탈퇴: 비밀번호 확인 → 내 기록 삭제(후기는 익명으로 남김) → 계정 삭제. 실패하면 한국어 메시지로 에러를 던져요
+  deleteAccount: (password: string) => Promise<void>;
   diaries: Diary[];
   diariesLoading: boolean; // 일기를 처음 불러오는 중인지 (로딩 화면용)
   streakDays: number; // 연속 기록 일수 (마이페이지용)
@@ -76,6 +82,9 @@ function showSaveError(error: unknown) {
 export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [uid, setUid] = useState<string | null>(null);
   const [nickname, setNickname] = useState("");
+  const [email, setEmail] = useState("");
+  const [joinedAt, setJoinedAt] = useState("");
+  const [consentAt, setConsentAt] = useState("");
   const [diaries, setDiaries] = useState<Diary[]>([]);
   const [diariesLoading, setDiariesLoading] = useState(true);
 
@@ -91,7 +100,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const reportLoadingRef = useRef(false); // 같은 요청이 겹쳐서 두 번 나가지 않게
 
   // 로그인한 사람이 바뀌는지 지켜봐요 (로그인·로그아웃)
-  useEffect(() => watchAuth((user) => setUid(user?.uid ?? null)), []);
+  useEffect(
+    () =>
+      watchAuth((user) => {
+        setUid(user?.uid ?? null);
+        setEmail(user?.email ?? "");
+      }),
+    [],
+  );
 
   // 로그인하면 내 즐겨찾기를 한 번 불러오고, 로그아웃하면 비워요 (리포트 AI 결과도 비워요)
   useEffect(() => {
@@ -154,7 +170,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
     setDiariesLoading(true);
     getMyProfile()
-      .then((profile) => setNickname(profile?.nickname ?? ""))
+      .then((profile) => {
+        setNickname(profile?.nickname ?? "");
+        setJoinedAt(profile?.joinedAt ?? "");
+        setConsentAt(profile?.consentAt ?? "");
+      })
       .catch((e) => console.warn("[프로필 불러오기 실패]", e));
     return diaryService.watchMyDiaries(
       uid,
@@ -171,6 +191,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const store: AppStore = {
     nickname,
+    account: { email, joinedAt, consentAt },
+    deleteAccount: async (password) => {
+      try {
+        await accountService.deleteMyAccount(password);
+      } catch (e) {
+        console.warn("[회원 탈퇴 실패]", e);
+        throw new Error(toKoreanError(e));
+      }
+      // 이 휴대폰에 남은 설정도 정리 (실패해도 탈퇴는 이미 끝났으니 넘어가요)
+      await reminderService.clearReminder().catch(() => {});
+      await appLockService.setAppLockOn(false).catch(() => {});
+    },
     diaries,
     diariesLoading,
     streakDays: countStreak(diaries),
