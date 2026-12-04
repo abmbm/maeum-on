@@ -2,7 +2,7 @@
 // - 0.5 단위: 별의 왼쪽 절반을 누르면 반 별, 오른쪽을 누르면 한 개
 // - 누르기 + 손가락으로 좌우로 밀어서 매기기 둘 다 돼요
 import { Ionicons } from "@expo/vector-icons";
-import { type ComponentRef, useRef } from "react";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { PanResponder, View, type GestureResponderEvent } from "react-native";
 import { colors } from "../constants/theme";
 
@@ -24,9 +24,12 @@ export function Stars({ value, onChange, size = 18 }: Props) {
   const boxRef = useRef<ComponentRef<typeof View>>(null);
   const box = useRef({ left: 0, width: 0 }); // 화면에서 별 줄의 위치와 너비
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
   const lastValue = useRef(value);
-  lastValue.current = value;
+  // 최신 onChange·value를 ref에 넣어 두기 (12/4: 화면 그리는 중이 아니라 그린 뒤에 넣도록 옮김)
+  useEffect(() => {
+    onChangeRef.current = onChange;
+    lastValue.current = value;
+  });
 
   const measure = () =>
     boxRef.current?.measureInWindow((x, _y, width) => {
@@ -46,7 +49,10 @@ export function Stars({ value, onChange, size = 18 }: Props) {
     }
   };
 
-  const pan = useRef(
+  // 손가락 따라가기 장치는 처음 한 번만 만들어요 (12/4: useRef → useState로 바꿈)
+  // 아래 함수들은 손가락이 닿을 때만 실행돼서 문제없어요. 검사기가 이걸 구분 못 해서 이 줄만 검사를 꺼요
+  // eslint-disable-next-line react-hooks/refs
+  const [pan] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
@@ -61,7 +67,7 @@ export function Stars({ value, onChange, size = 18 }: Props) {
       },
       onPanResponderMove: (e: GestureResponderEvent) => updateAt(e.nativeEvent.pageX),
     }),
-  ).current;
+  );
 
   const stars = [1, 2, 3, 4, 5].map((n) => {
     const icon = iconFor(n, value);

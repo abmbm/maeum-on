@@ -3,7 +3,7 @@
 
 export const colors = {
   // 컨셉: 숲 · 대나무 · 허브 · 치유 (2026-11-23 색상 시안 2차, 메인 #0CE600)
-  bg: "#FFFFFF", // 화면 배경 (맑은 화이트)
+  bg: "#FAFAFA", // 화면 배경 (아주 연한 회색, 12/4: 쨍한 #FFFFFF는 눈이 아파서 바꿈)
   surface: "#EEFCEB", // 연한 카드/입력창 배경 (아침 이슬)
   surfaceStrong: "#DDF5D8", // 조금 더 진한 배경 (플레이스홀더 등)
   border: "#DCEBD8", // 테두리

@@ -20,7 +20,7 @@ export default function TabLayout() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
-        tabBarStyle: { borderTopColor: colors.border },
+        tabBarStyle: { borderTopColor: colors.border, backgroundColor: colors.bg }, // 아래 탭 줄도 화면 배경색과 같게
       }}
     >
       <Tabs.Screen name="home" options={{ title: "홈", tabBarIcon: tabIcon("home", "home-outline") }} />

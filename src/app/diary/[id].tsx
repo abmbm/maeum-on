@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AppButton, EmotionIcon, Header, Screen, Stars } from "../../components";
 import ActionSheet from "../../components/ActionSheet";
+import IntensityGauge from "../../components/IntensityGauge";
 import { getEmotion } from "../../constants/emotions";
 import { colors, fontSize, radius } from "../../constants/theme";
 import { useAppStore } from "../../store/AppStore";
@@ -50,7 +51,9 @@ export default function DiaryDetailScreen() {
             <EmotionIcon id={diary.emotion} size={44} color={colors.text} />
           </View>
           <Text style={styles.emotionName}>{emotion.label}</Text>
-          <Stars value={diary.intensity} size={16} />
+          {/* 감정 강도: 12/4 별점 → 반원 게이지 (감정 색으로 차올라요)
+              별로 되돌리려면 아래 줄을 <Stars value={diary.intensity} size={16} /> 로 바꾸면 돼요 */}
+          <IntensityGauge value={diary.intensity} color={emotion.color} />
           {diary.tags.length > 0 && (
             <View style={styles.tags}>
               {diary.tags.map((t) => (
