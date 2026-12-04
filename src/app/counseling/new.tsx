@@ -83,12 +83,13 @@ export default function CounselingEditScreen() {
             value={date}
             onChange={setDate}
             maximumDate={new Date()}
+            fieldStyle={styles.outlined}
           />
 
           {/* 방문 기관 */}
           <View>
             <Text style={styles.label}>방문 기관</Text>
-            <Pressable style={styles.select} onPress={() => setPickerOpen(!pickerOpen)}>
+            <Pressable style={[styles.select, styles.outlined]} onPress={() => setPickerOpen(!pickerOpen)}>
               <Text style={[styles.selectText, !placeId && { color: colors.textMuted }]}>
                 {placeId ? getPlace(placeId)?.name : "방문한 기관을 선택하세요"}
               </Text>
@@ -124,6 +125,7 @@ export default function CounselingEditScreen() {
             placeholder="선생님이 해주신 말씀이나 새롭게 깨달은 점을 적어주세요"
             value={insight}
             onChangeText={setInsight}
+            style={styles.outlined}
           />
           <TextField
             label="다음 상담에서 말할 것"
@@ -132,6 +134,7 @@ export default function CounselingEditScreen() {
             placeholder="잊지 말고 이야기하고 싶은 고민이 있나요?"
             value={nextTopics}
             onChangeText={setNextTopics}
+            style={styles.outlined}
           />
         </ScrollView>
         <View style={styles.bottom}>
@@ -183,6 +186,8 @@ export default function CounselingEditScreen() {
 const styles = StyleSheet.create({
   container: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 24 },
   label: { fontSize: fontSize.small, fontWeight: "700", color: colors.text, marginBottom: 8 },
+  // 12/4: 입력칸을 연초록 배경 → 흰 배경 + 연한 테두리로 (감정 기록 화면과 같은 모양)
+  outlined: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border },
   select: {
     height: 50,
     borderRadius: radius.md,

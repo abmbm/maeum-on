@@ -1,12 +1,11 @@
 // [공통] 날짜 선택 칸
 // - 숫자로 직접 입력: 20261028 처럼 숫자만 치면 2026.10.28 로 점이 자동으로 들어가요
-// - 오른쪽 달력 아이콘: 누르면 달력이 떠요 (안드로이드는 고르면 자동으로 닫힘)
+// - 오른쪽 달력 아이콘: 누르면 우리 앱 달력 창(CalendarSheet)이 떠요
+//   (12/4: 휴대폰 기본 달력이 갤럭시 스타일이라 앱과 안 어울려서 바꿈)
 // - format을 넘기면 칸 아래에 "2026년 10월 28일 수요일" 같은 안내가 보여요
 import { Ionicons } from "@expo/vector-icons";
-import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { useEffect, useState } from "react";
 import {
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -16,6 +15,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { colors, fontSize, radius } from "../constants/theme";
+import CalendarSheet from "./CalendarSheet";
 
 type Props = {
   label?: string;
@@ -101,9 +101,10 @@ export default function DatePickerField({
     setText(toDot(value));
   };
 
-  const handlePick = (event: DateTimePickerEvent, picked?: Date) => {
-    if (Platform.OS === "android") setOpen(false);
-    if (event.type === "set" && picked) onChange(picked);
+  // 달력 창에서 "확인"을 누르면: 창 닫고 날짜 정하기
+  const handlePick = (picked: Date) => {
+    setOpen(false);
+    onChange(picked);
   };
 
   return (
@@ -122,7 +123,7 @@ export default function DatePickerField({
           accessibilityLabel={`${label ?? "날짜"} 직접 입력`}
         />
         <Pressable
-          onPress={() => setOpen((prev) => !prev)}
+          onPress={() => setOpen(true)}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel="달력에서 날짜 고르기"
@@ -135,17 +136,15 @@ export default function DatePickerField({
       ) : format ? (
         <Text style={styles.caption}>{format(value)}</Text>
       ) : null}
-      {open && (
-        <DateTimePicker
-          value={value}
-          mode="date"
-          display={Platform.OS === "ios" ? "inline" : "default"}
-          onChange={handlePick}
-          maximumDate={maximumDate}
-          minimumDate={minimumDate}
-          locale="ko-KR"
-        />
-      )}
+      {/* 우리 앱 달력 창 (전: 휴대폰 기본 달력 DateTimePicker) */}
+      <CalendarSheet
+        visible={open}
+        value={value}
+        maximumDate={maximumDate}
+        minimumDate={minimumDate}
+        onSelect={handlePick}
+        onClose={() => setOpen(false)}
+      />
     </View>
   );
 }
