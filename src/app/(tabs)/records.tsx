@@ -150,8 +150,8 @@ export default function RecordsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, paddingBottom: 100 },
-  title: { fontSize: fontSize.title, fontWeight: "800", color: colors.text, marginTop: 12 },
+  container: { padding: 20, paddingTop: 8, paddingBottom: 100 }, // 마이페이지와 같은 위 여백
+  title: { fontSize: fontSize.title, fontWeight: "800", color: colors.text },
   reportCard: {
     marginTop: 20,
     padding: 20,

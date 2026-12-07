@@ -2,8 +2,18 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Screen } from "../../components";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { AppButton, Screen, TextField } from "../../components";
 import ActionSheet from "../../components/ActionSheet";
 import { colors, fontSize, radius } from "../../constants/theme";
 import { useAppStore } from "../../store/AppStore";
@@ -26,8 +36,44 @@ type Notice =
   | null;
 
 export default function MyScreen() {
-  const { nickname, diaries, streakDays } = useAppStore();
+  const { nickname, diaries, streakDays, updateNickname } = useAppStore();
   const [notice, setNotice] = useState<Notice>(null);
+
+  // 닉네임 수정 창
+  const [editOpen, setEditOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [editError, setEditError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const openEdit = () => {
+    setDraft(nickname);
+    setEditError("");
+    setEditOpen(true);
+  };
+  const closeEdit = () => {
+    if (!saving) setEditOpen(false);
+  };
+  const saveNickname = async () => {
+    const name = draft.trim();
+    if (!name) {
+      setEditError("닉네임을 입력해 주세요.");
+      return;
+    }
+    if (name === nickname) {
+      setEditOpen(false);
+      return;
+    }
+    setSaving(true);
+    setEditError("");
+    try {
+      await updateNickname(name);
+      setEditOpen(false);
+    } catch (e) {
+      setEditError(e instanceof Error ? e.message : "저장하지 못했어요. 다시 시도해 주세요.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const soon = (name: string) => setNotice({ type: "soon", name });
 
@@ -44,15 +90,23 @@ export default function MyScreen() {
   return (
     <Screen edges={["top"]}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>마이페이지</Text>
 
         {/* 프로필 */}
         <View style={styles.profile}>
           <View style={styles.avatar}>
             <Ionicons name="person" size={28} color={colors.textSub} />
           </View>
-          <View>
-            <Text style={styles.name}>{nickname ? `${nickname}님` : "마음온 사용자"}</Text>
+          <View style={{ flex: 1 }}>
+            {/* 이름 옆 연필을 누르면 닉네임을 바꿀 수 있어요 */}
+            <Pressable
+              style={styles.nameRow}
+              onPress={openEdit}
+              hitSlop={8}
+              accessibilityLabel="닉네임 수정"
+            >
+              <Text style={styles.name}>{nickname ? `${nickname}님` : "마음온 사용자"}</Text>
+              <Ionicons name="pencil" size={15} color={colors.textMuted} />
+            </Pressable>
             <Text style={styles.count}>나를 위한 기록 {diaries.length}회째</Text>
           </View>
         </View>
@@ -60,7 +114,7 @@ export default function MyScreen() {
         {/* 연속 기록 */}
         <View style={styles.streak}>
           <View style={styles.streakHead}>
-            <Ionicons name="flame" size={16} color={colors.primary} />
+            <Ionicons name="flame" size={16} color={colors.textSub} />
             <Text style={styles.streakLabel}>
               {streakDays > 0 ? "꾸준히 기록 중이에요" : "오늘의 마음을 남겨 볼까요?"}
             </Text>
@@ -121,14 +175,48 @@ export default function MyScreen() {
         cancelLabel="확인"
         onClose={() => setNotice(null)}
       />
+
+      {/* 닉네임 수정 창 */}
+      <Modal visible={editOpen} transparent animationType="fade" onRequestClose={closeEdit}>
+        <KeyboardAvoidingView
+          style={styles.backdrop}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={closeEdit} />
+          <View style={styles.dialog}>
+            <Text style={styles.dialogTitle}>닉네임 수정</Text>
+            <TextField
+              placeholder="앱에서 불릴 이름"
+              value={draft}
+              onChangeText={setDraft}
+              maxLength={10}
+              autoFocus
+              editable={!saving}
+              onSubmitEditing={saveNickname}
+              returnKeyType="done"
+            />
+            <Text style={styles.dialogHint}>
+              {editError ? <Text style={styles.dialogError}>{editError}</Text> : "10자까지 쓸 수 있어요."}
+            </Text>
+            {saving ? (
+              <ActivityIndicator color={colors.textSub} style={{ paddingVertical: 12 }} />
+            ) : (
+              <View style={styles.dialogButtons}>
+                <AppButton label="취소" variant="secondary" onPress={closeEdit} style={{ flex: 1 }} />
+                <AppButton label="저장" onPress={saveNickname} style={{ flex: 1 }} />
+              </View>
+            )}
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, paddingBottom: 40 },
+  container: { padding: 20, paddingTop: 8, paddingBottom: 40 }, // 제목을 지워서 위 여백을 줄였어요
   title: { fontSize: fontSize.title, fontWeight: "800", color: colors.text, marginTop: 12 },
-  profile: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 20 },
+  profile: { flexDirection: "row", alignItems: "center", gap: 14 },
   avatar: {
     width: 56,
     height: 56,
@@ -138,18 +226,30 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   name: { fontSize: fontSize.h2, fontWeight: "800", color: colors.text },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" },
+  backdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.35)",
+    justifyContent: "center",
+    padding: 24,
+  },
+  dialog: { backgroundColor: colors.bg, borderRadius: radius.xl, padding: 22, gap: 12 },
+  dialogTitle: { fontSize: fontSize.h2, fontWeight: "800", color: colors.text },
+  dialogHint: { fontSize: fontSize.small, color: colors.textMuted },
+  dialogError: { color: colors.danger, fontWeight: "600" },
+  dialogButtons: { flexDirection: "row", gap: 10, marginTop: 4 },
   count: { fontSize: fontSize.small, color: colors.textSub, marginTop: 2 },
   streak: {
     marginTop: 20,
     padding: 20,
     borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: 2.5,
-    borderColor: colors.primary,
+    // '도움이 필요할 때' 카드처럼 초록 없이 흰 바탕 + 연한 테두리
+    borderWidth: 1,
+    borderColor: colors.border,
     gap: 6,
   },
   streakHead: { flexDirection: "row", alignItems: "center", gap: 6 },
-  streakLabel: { fontSize: fontSize.small, fontWeight: "700", color: colors.primaryDark },
+  streakLabel: { fontSize: fontSize.small, fontWeight: "700", color: colors.textSub },
   streakMain: { fontSize: fontSize.title + 2, fontWeight: "800", color: colors.text },
   streakSub: { fontSize: fontSize.tiny + 1, color: colors.textSub },
   help: {

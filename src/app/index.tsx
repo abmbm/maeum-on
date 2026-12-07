@@ -1,10 +1,9 @@
 // [1] 스플래시 화면: 1.5초 보여준 뒤 로그인 상태에 따라 홈/동의/로그인으로 이동
-import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 import { Screen } from "../components";
-import { colors, fontSize, radius } from "../constants/theme";
+import { colors, fontSize } from "../constants/theme";
 import { getMyProfile, watchAuth } from "../services/auth";
 
 export default function SplashScreen() {
@@ -45,10 +44,13 @@ export default function SplashScreen() {
   return (
     <Screen>
       <View style={styles.center}>
-        {/* TODO: 로고 이미지가 나오면 이 아이콘 자리를 교체하세요 */}
-        <View style={styles.logo}>
-          <Ionicons name="leaf" size={36} color={colors.textSub} />
-        </View>
+        {/* 마음온 로고 (구름 캐릭터, 앱 아이콘과 같은 그림) */}
+        <Image
+          source={require("../../assets/images/maeumon-logo.png")}
+          style={styles.logo}
+          resizeMode="contain"
+          accessibilityLabel="마음온 로고"
+        />
         <Text style={styles.name}>마음온</Text>
         <Text style={styles.slogan}>오늘의 마음에 불을 켜다</Text>
       </View>
@@ -59,15 +61,7 @@ export default function SplashScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 6 },
-  logo: {
-    width: 80,
-    height: 80,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceStrong,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
+  logo: { width: 150, height: 110, marginBottom: 12 },
   name: { fontSize: fontSize.display, fontWeight: "800", color: colors.text },
   slogan: { fontSize: fontSize.small, color: colors.textSub },
   footer: { textAlign: "center", fontSize: fontSize.tiny, color: colors.textMuted, marginBottom: 16 },

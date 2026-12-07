@@ -260,8 +260,8 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, paddingBottom: 100 },
-  greeting: { fontSize: fontSize.title, fontWeight: "800", color: colors.text, marginTop: 12 },
+  container: { padding: 20, paddingTop: 8, paddingBottom: 100 }, // 마이페이지와 같은 위 여백
+  greeting: { fontSize: fontSize.title, fontWeight: "800", color: colors.text },
   date: { fontSize: fontSize.small, color: colors.textSub, marginTop: 6 },
   monthRow: {
     flexDirection: "row",

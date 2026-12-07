@@ -62,6 +62,13 @@ export async function saveConsent(): Promise<void> {
   );
 }
 
+// 닉네임 바꾸기 (마이페이지). 문서가 없어도 저장돼요
+export async function updateNickname(nickname: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) throw new Error("로그인이 필요해요.");
+  await setDoc(doc(db, "users", user.uid), { nickname: nickname.trim() }, { merge: true });
+}
+
 // 내 프로필 불러오기 (닉네임, 동의 여부 확인용)
 export async function getMyProfile(): Promise<UserProfile | null> {
   const user = auth.currentUser;

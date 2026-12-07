@@ -3,7 +3,7 @@
 // (최근 앱 목록의 미리보기에도 일기 내용이 보이지 않게, 나가는 순간 바로 가려요)
 import { Ionicons } from "@expo/vector-icons";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, fontSize, radius } from "../constants/theme";
 import { authenticate, isAppLockOn, onAppLockChange } from "../services/appLock";
 
@@ -64,12 +64,19 @@ export default function AppLockGate({ children }: { children: ReactNode }) {
       {children}
       {(checking || locked) && (
         <View style={styles.cover}>
+          {/* 잠금 화면에도 마음온 로고를 보여줘요 (앱을 열 때 스플래시 대신 이 화면이 먼저 보이니까) */}
+          <Image
+            source={require("../../assets/images/maeumon-logo.png")}
+            style={styles.logo}
+            resizeMode="contain"
+            accessibilityLabel="마음온 로고"
+          />
           {locked && (
             <>
-              <View style={styles.icon}>
-                <Ionicons name="lock-closed" size={30} color={colors.primary} />
+              <View style={styles.titleRow}>
+                <Ionicons name="lock-closed" size={16} color={colors.textSub} />
+                <Text style={styles.title}>마음온이 잠겨 있어요</Text>
               </View>
-              <Text style={styles.title}>마음온이 잠겨 있어요</Text>
               <Text style={styles.sub}>지문이나 휴대폰 잠금으로 열 수 있어요.</Text>
               <Pressable style={styles.button} onPress={unlock}>
                 <Text style={styles.buttonText}>잠금 해제</Text>
@@ -95,15 +102,8 @@ const styles = StyleSheet.create({
     padding: 32,
     gap: 10,
   },
-  icon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 6,
-  },
+  logo: { width: 150, height: 110, marginBottom: 12 },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   title: { fontSize: fontSize.h2, fontWeight: "800", color: colors.text },
   sub: { fontSize: fontSize.small, color: colors.textSub },
   button: {

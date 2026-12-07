@@ -101,8 +101,8 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: 24 },
-  top: { marginTop: 48, gap: 8 },
+  container: { flexGrow: 1, padding: 20, paddingTop: 8 }, // 탭 화면들과 같은 여백
+  top: { gap: 8 },
   title: { fontSize: fontSize.title + 2, fontWeight: "800", color: colors.text },
   sub: { fontSize: fontSize.body, color: colors.textSub, lineHeight: 22 },
   form: { marginTop: 40, gap: 16 },

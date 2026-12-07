@@ -71,8 +71,8 @@ export default function ConsentScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24 },
-  top: { alignItems: "center", marginTop: 56, gap: 10 },
+  container: { flex: 1, padding: 20, paddingTop: 8 }, // 탭 화면들과 같은 여백
+  top: { alignItems: "center", gap: 10 },
   iconBox: {
     width: 64,
     height: 64,

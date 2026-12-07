@@ -20,7 +20,7 @@ import type {
 import * as aiService from "../services/ai";
 import * as accountService from "../services/account";
 import * as appLockService from "../services/appLock";
-import { getMyProfile, toKoreanError, watchAuth } from "../services/auth";
+import { getMyProfile, toKoreanError, updateNickname, watchAuth } from "../services/auth";
 import * as bookmarkService from "../services/bookmarks";
 import * as counselingService from "../services/counseling";
 import * as diaryService from "../services/diary";
@@ -32,6 +32,7 @@ import { daysAgo, toDateKey } from "../utils/date";
 
 type AppStore = {
   nickname: string;
+  updateNickname: (name: string) => Promise<void>; // 마이페이지 닉네임 수정. 실패하면 한국어 메시지로 에러를 던져요
   account: { email: string; joinedAt: string; consentAt: string }; // 개인정보 화면용
   // 회원 탈퇴: 비밀번호 확인 → 내 기록 삭제(후기는 익명으로 남김) → 계정 삭제. 실패하면 한국어 메시지로 에러를 던져요
   deleteAccount: (password: string) => Promise<void>;
@@ -191,6 +192,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const store: AppStore = {
     nickname,
+    updateNickname: async (name) => {
+      try {
+        await updateNickname(name);
+      } catch (e) {
+        console.warn("[닉네임 저장 실패]", e);
+        throw new Error(toKoreanError(e));
+      }
+      setNickname(name.trim());
+    },
     account: { email, joinedAt, consentAt },
     deleteAccount: async (password) => {
       try {

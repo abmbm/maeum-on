@@ -83,7 +83,7 @@ export default function SignupScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: 24, paddingTop: 8 },
+  container: { flexGrow: 1, padding: 20, paddingTop: 8 }, // 탭 화면들과 같은 여백
   title: { fontSize: fontSize.title, fontWeight: "800", color: colors.text },
   sub: { fontSize: fontSize.body, color: colors.textSub },
   form: { marginTop: 32, marginBottom: 32, gap: 16 },
