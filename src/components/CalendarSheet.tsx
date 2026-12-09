@@ -387,15 +387,21 @@ const styles = StyleSheet.create({
   wheelText: { fontSize: fontSize.body, color: colors.textMuted },
   wheelTextOn: { fontSize: fontSize.body + 2, fontWeight: "800", color: colors.text },
   weekday: { fontSize: fontSize.tiny, color: colors.textMuted },
+  // 12/10 고침: 고른 날이 가끔 네모로 보이던 문제 (안드로이드에서 배경색·테두리를 나중에 붙이면
+  //   동그란 모서리가 안 먹는 경우가 있어요) → 처음부터 투명 배경·투명 테두리를 깔아 두고 색만 바꿔요
   dayCircle: {
     width: 34,
     height: 34,
     borderRadius: 17,
+    borderWidth: 1.5,
+    borderColor: "transparent",
+    backgroundColor: "transparent",
+    overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
   },
-  today: { borderWidth: 1.5, borderColor: colors.border }, // 오늘: 연한 테두리만
-  selected: { backgroundColor: colors.text }, // 고른 날: 진한 동그라미
+  today: { borderColor: colors.border }, // 오늘: 연한 테두리만
+  selected: { backgroundColor: colors.text, borderColor: colors.text }, // 고른 날: 진한 동그라미
   dayText: { fontSize: fontSize.small + 1, color: colors.text },
   selectedText: { color: colors.bg, fontWeight: "700" },
   buttons: {
