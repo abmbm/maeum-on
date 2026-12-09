@@ -59,7 +59,7 @@ function Bot({ children }: { children: React.ReactNode }) {
           source={require("../../assets/images/maeumon-logo.png")}
           style={styles.botLogo}
           resizeMode="contain"
-          accessibilityLabel="온이"
+          accessibilityLabel="마음온 캐릭터"
         />
       </View>
       <View style={styles.botBubble}>{children}</View>

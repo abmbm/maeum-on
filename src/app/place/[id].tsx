@@ -81,7 +81,7 @@ export default function PlaceDetailScreen() {
             source={require("../../../assets/images/maeumon-logo.png")}
             style={styles.imageLogo}
             resizeMode="contain"
-            accessibilityLabel="마음온 캐릭터 온이"
+            accessibilityLabel="마음온 캐릭터"
           />
           <Pressable
             style={styles.photoBtn}

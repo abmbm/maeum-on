@@ -179,7 +179,7 @@ export default function MyScreen() {
         message="갤러리 사진으로 바꾸기는 준비 중이에요."
         actions={[
           {
-            label: "온이 캐릭터",
+            label: "마음온 캐릭터",
             onPress: () => {
               setAvatar("oni");
               setAvatarOpen(false);

@@ -83,7 +83,8 @@ async function main() {
   const added = [];
   for (const d of DISTRICTS) {
     const list = await fetchDistrict(d);
-    kept = kept.filter((p) => !p.id.startsWith(d.prefix)); // 예전에 넣은 같은 구는 지우고
+    // 예전에 넣은 같은 구 병원만 지우고 (sdm01, sc01 …). 센터·상담소(sdmc01, scs01 …)는 그대로
+    kept = kept.filter((p) => !new RegExp(`^${d.prefix}\\d+$`).test(p.id));
     added.push(...list);
     console.log(`${d.name}: ${list.length}곳`);
   }

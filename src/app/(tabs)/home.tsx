@@ -39,6 +39,8 @@ export default function HomeScreen() {
   const todayKey = toDateKey(today);
   const [cursor, setCursor] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
+  // 12/10: 방금 누른 날짜 (테두리로 잠깐 표시한 뒤 다음 화면으로 넘어가요)
+  const [tappedKey, setTappedKey] = useState<string | null>(null);
 
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
@@ -67,6 +69,16 @@ export default function HomeScreen() {
       : diff < 0
         ? `지난달보다 ${-diff}회 줄었어요.`
         : "지난달과 같아요.";
+
+  // 날짜를 누르면: 그 날에 테두리를 잠깐 보여준 뒤 이동 (내가 누른 날이 맞는지 눈으로 확인)
+  const tapDay = (date: Date) => {
+    const key = toDateKey(date);
+    setTappedKey(key);
+    setTimeout(() => {
+      handleDayPress(date);
+      setTappedKey(null);
+    }, 80); // 0.08초만 보여주고 이동 (12/10: 0.15초는 느려서 줄임)
+  };
 
   const handleDayPress = (date: Date) => {
     const key = toDateKey(date);
@@ -157,27 +169,31 @@ export default function HomeScreen() {
               <Pressable
                 key={key}
                 style={styles.cell}
-                onPress={() => inMonth && handleDayPress(date)}
+                onPress={() => inMonth && tapDay(date)}
                 disabled={!inMonth || isFuture}
               >
-                <View
-                  key={diary ? diary.emotion : "empty"}
-                  style={[
-                    styles.dayCircle,
-                    diary && { backgroundColor: getEmotion(diary.emotion).color },
-                    isToday && styles.today,
-                  ]}
-                >
-                  <Text
+                {({ pressed }) => (
+                  <View
+                    key={diary ? diary.emotion : "empty"}
                     style={[
-                      styles.dayText,
-                      (!inMonth || isFuture) && { color: colors.textMuted },
-                      diary && styles.dayTextOnColor,
+                      styles.dayCircle,
+                      diary && { backgroundColor: getEmotion(diary.emotion).color },
+                      isToday && styles.today,
+                      // 12/10: 누르는 동안·방금 누른 날 → 연한 테두리
+                      (pressed || tappedKey === key) && styles.dayPressed,
                     ]}
                   >
-                    {date.getDate()}
-                  </Text>
-                </View>
+                    <Text
+                      style={[
+                        styles.dayText,
+                        (!inMonth || isFuture) && { color: colors.textMuted },
+                        diary && styles.dayTextOnColor,
+                      ]}
+                    >
+                      {date.getDate()}
+                    </Text>
+                  </View>
+                )}
               </Pressable>
             );
           })}
@@ -283,14 +299,19 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 12 },
   cell: { width: `${100 / 7}%`, height: 46, alignItems: "center", justifyContent: "center" },
   weekday: { fontSize: fontSize.tiny, color: colors.textMuted },
+  // 12/10: 테두리를 처음부터 투명하게 깔아 두고 색만 바꿔요 (안드로이드에서 네모로 깨지는 것 방지)
   dayCircle: {
     width: 36,
     height: 36,
     borderRadius: 18,
+    borderWidth: 2,
+    borderColor: "transparent",
+    overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
   },
-  today: { borderWidth: 1.5, borderColor: colors.primary },
+  today: { borderColor: colors.primary },
+  dayPressed: { borderColor: colors.textMuted }, // 누른 날 표시: 연한 테두리만 (크기는 그대로)
   dayText: { fontSize: fontSize.small + 1, color: colors.text },
   dayTextOnColor: { fontWeight: "700", color: colors.text },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 12 },
