@@ -194,6 +194,9 @@ export default function MapScreen() {
   // (처음 열 때는 카드 없이 지도만 보여요)
   const selected =
     visible.find((p) => p.id === selectedId) ?? (query.trim() ? (visible[0] ?? null) : null);
+  // 12/10: 검색 결과 목록이 떠 있는 동안에는 필터·AI 추천·내 위치·아래 카드를 숨겨요
+  // (보통 지도 앱처럼 검색에만 집중. 기관을 고르거나 검색어를 지우면 다시 보여요)
+  const searching = query.trim().length > 0 && searchFocused;
 
   return (
     <Screen edges={["top"]} style={{ backgroundColor: colors.bg }}>
@@ -249,7 +252,7 @@ export default function MapScreen() {
         </View>
         {/* 검색 결과 목록 (입력 중에만). 누르면 그 기관으로
             12/10: 다섯 곳만 자르지 않고 전부 보여주되, 상자 높이를 정해서 그 안에서 스크롤 */}
-        {query.trim().length > 0 && searchFocused && (
+        {searching && (
           <View style={styles.results}>
             {visible.length === 0 ? (
               <Text style={styles.resultEmpty}>찾는 기관이 없어요</Text>
@@ -288,63 +291,67 @@ export default function MapScreen() {
             )}
           </View>
         )}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filters}
-        >
-          {FILTERS.map((f) => (
-            <Chip
-              key={f}
-              label={f}
-              selected={filters.includes(f)}
-              onPress={() => toggleFilter(f)}
-            />
-          ))}
-        </ScrollView>
+        {!searching && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filters}
+          >
+            {FILTERS.map((f) => (
+              <Chip
+                key={f}
+                label={f}
+                selected={filters.includes(f)}
+                onPress={() => toggleFilter(f)}
+              />
+            ))}
+          </ScrollView>
+        )}
 
         {/* 왼쪽: AI 추천 (+ 추천만 보는 중이면 전체 보기) / 오른쪽: 내 위치 */}
-        <View style={styles.toolRow}>
-          <View style={styles.toolLeft}>
-            <Pressable
-              onPress={() => router.push("/recommend")}
-              style={({ pressed }) => [styles.aiButton, pressed && { opacity: 0.85 }]}
-              accessibilityLabel="나에게 맞는 기관 AI 추천 받기"
-            >
-              {/* 12/10: 반짝이 아이콘 → 마음온 캐릭터 '온이' */}
-              <View style={styles.aiLogoBox}>
-                <Image
-                  source={require("../../../assets/images/maeumon-logo.png")}
-                  style={styles.aiLogo}
-                  resizeMode="contain"
-                />
-              </View>
-              <Text style={styles.aiButtonText}>
-                {recIds ? `AI 추천 ${recIds.length}곳` : "AI 추천"}
-              </Text>
-            </Pressable>
-            {recIds && (
-              <Pressable onPress={clearRec} style={styles.allButton} hitSlop={6}>
-                <Text style={styles.allButtonText}>전체 보기</Text>
+        {!searching && (
+          <View style={styles.toolRow}>
+            <View style={styles.toolLeft}>
+              <Pressable
+                onPress={() => router.push("/recommend")}
+                style={({ pressed }) => [styles.aiButton, pressed && { opacity: 0.85 }]}
+                accessibilityLabel="나에게 맞는 기관 AI 추천 받기"
+              >
+                {/* 12/10: 반짝이 아이콘 → 마음온 캐릭터 '온이' */}
+                <View style={styles.aiLogoBox}>
+                  <Image
+                    source={require("../../../assets/images/maeumon-logo.png")}
+                    style={styles.aiLogo}
+                    resizeMode="contain"
+                  />
+                </View>
+                <Text style={styles.aiButtonText}>
+                  {recIds ? `AI 추천 ${recIds.length}곳` : "AI 추천"}
+                </Text>
               </Pressable>
-            )}
+              {recIds && (
+                <Pressable onPress={clearRec} style={styles.allButton} hitSlop={6}>
+                  <Text style={styles.allButtonText}>전체 보기</Text>
+                </Pressable>
+              )}
+            </View>
+            <Pressable
+              onPress={goToMyLocation}
+              disabled={locating}
+              style={styles.locateButton}
+              accessibilityLabel="내 위치로 이동"
+            >
+              {locating ? (
+                <ActivityIndicator size="small" color={colors.text} />
+              ) : (
+                <Ionicons name="locate" size={22} color={colors.text} />
+              )}
+            </Pressable>
           </View>
-          <Pressable
-            onPress={goToMyLocation}
-            disabled={locating}
-            style={styles.locateButton}
-            accessibilityLabel="내 위치로 이동"
-          >
-            {locating ? (
-              <ActivityIndicator size="small" color={colors.text} />
-            ) : (
-              <Ionicons name="locate" size={22} color={colors.text} />
-            )}
-          </Pressable>
-        </View>
+        )}
       </View>
 
-      {/* 선택한 기관 카드 */}
+      {/* 선택한 기관 카드 (검색 목록이 떠 있을 때는 숨김) */}
       {places.length === 0 ? (
         <View style={styles.card}>
           <View style={styles.loadingRow}>
@@ -352,7 +359,7 @@ export default function MapScreen() {
             <Text style={styles.emptyText}>기관 정보를 불러오는 중이에요…</Text>
           </View>
         </View>
-      ) : selected ? (
+      ) : searching ? null : selected ? (
         <View style={styles.card} onLayout={(e) => setCardHeight(e.nativeEvent.layout.height)}>
           <View style={styles.cardHead}>
             <View style={{ flex: 1, gap: 6 }}>
