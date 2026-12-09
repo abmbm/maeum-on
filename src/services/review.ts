@@ -3,7 +3,17 @@
 // 성향 태그는 좋고 나쁨이 아니라 "나와 맞는지"를 보는 정보라서, 평균 점수·별점은 만들지 않고
 // "이 태그를 고른 후기가 전체의 몇 %인지"만 계산해요.
 
-import { collection, doc, onSnapshot, orderBy, query, runTransaction } from "firebase/firestore";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  onSnapshot,
+  orderBy,
+  query,
+  runTransaction,
+  updateDoc,
+} from "firebase/firestore";
 import type { Place, Review } from "../data/types";
 import { auth, db } from "../lib/firebase";
 
@@ -83,4 +93,71 @@ export async function addReview(r: ReviewData): Promise<PlaceStats> {
     tx.update(placeRef, stats);
     return stats;
   });
+}
+
+// ───────── 12/10: 내 후기 수정·삭제 ─────────
+// 1단계: 후기 문서를 고치거나 지워요 (보안 규칙: 본인 후기만)
+// 2단계: 기관 통계(태그 비율)를 다시 계산해요 - 이 단계가 막혀도 1단계는 그대로 유지돼요
+
+// 내 후기 하나 읽기 (본인 확인 포함)
+async function getMyReview(reviewId: string) {
+  const uid = myUid();
+  const ref = doc(reviewsRef, reviewId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw new Error("이미 삭제된 후기예요.");
+  const review = snap.data() as ReviewData & { uid?: string };
+  if (review.uid !== uid) throw new Error("내가 쓴 후기만 고칠 수 있어요.");
+  return { ref, review };
+}
+
+// 기관 통계에서 태그를 빼고(removeTags) 더하기(addTags). countDiff: 후기 수 변화 (-1 = 삭제, 0 = 수정)
+async function adjustPlaceStats(
+  placeId: string,
+  removeTags: string[],
+  addTags: string[],
+  countDiff: number,
+): Promise<PlaceStats | null> {
+  try {
+    const placeRef = doc(db, "places", placeId);
+    return await runTransaction(db, async (tx) => {
+      const placeSnap = await tx.get(placeRef);
+      if (!placeSnap.exists()) return null;
+      const place = placeSnap.data() as Partial<PlaceStats>;
+      const styleCounts = { ...(place.styleCounts ?? {}) };
+      for (const t of removeTags) styleCounts[t] = Math.max(0, (styleCounts[t] ?? 0) - 1);
+      for (const t of addTags) styleCounts[t] = (styleCounts[t] ?? 0) + 1;
+      const reviewCount = Math.max(0, (place.reviewCount ?? 0) + countDiff);
+      const next: PlaceStats =
+        reviewCount === 0
+          ? { styleCounts: {}, reviewCount: 0, styleStats: [], topTags: [] }
+          : toStats(styleCounts, reviewCount);
+      tx.update(placeRef, next);
+      return next;
+    });
+  } catch (e) {
+    console.warn("[기관 통계 갱신 실패 - 후기 수정·삭제는 반영됨]", e);
+    return null;
+  }
+}
+
+// 후기 삭제
+export async function deleteReview(
+  reviewId: string,
+): Promise<{ placeId: string; stats: PlaceStats | null }> {
+  const { ref, review } = await getMyReview(reviewId);
+  await deleteDoc(ref);
+  const stats = await adjustPlaceStats(review.placeId, review.tags ?? [], [], -1);
+  return { placeId: review.placeId, stats };
+}
+
+// 후기 수정 (태그·코멘트)
+export async function updateReview(
+  reviewId: string,
+  tags: string[],
+  comment: string,
+): Promise<{ placeId: string; stats: PlaceStats | null }> {
+  const { ref, review } = await getMyReview(reviewId);
+  await updateDoc(ref, { tags, comment });
+  const stats = await adjustPlaceStats(review.placeId, review.tags ?? [], tags, 0);
+  return { placeId: review.placeId, stats };
 }

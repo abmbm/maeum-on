@@ -6,7 +6,7 @@ import { colors } from "../constants/theme";
 export function Fab({ onPress, label }: { onPress: () => void; label: string }) {
   return (
     <Pressable onPress={onPress} style={styles.fab} accessibilityLabel={label}>
-      <Ionicons name="add" size={30} color={colors.onPrimary} />
+      <Ionicons name="add" size={30} color={colors.onBrand} />
     </Pressable>
   );
 }
@@ -19,12 +19,12 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 29,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.brand, // 12/10: 온이 연필 노랑 (+ 아이콘은 진회색)
     alignItems: "center",
     justifyContent: "center",
     elevation: 4,
     shadowColor: "#000",
-    shadowOpacity: 0.18,
+    shadowOpacity: 0.12,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
   },

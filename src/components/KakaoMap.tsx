@@ -23,6 +23,7 @@ type Props = {
   myLocation?: LatLng | null; // 내 현재 위치 (점으로 표시)
   fitToMarkers?: boolean; // true면 마커가 바뀔 때 모든 마커가 화면에 들어오게 지도를 맞춰요
   focus?: FocusRequest | null; // 이 위치로 지도 이동
+  selectedId?: string | null; // 12/10: 고른 기관 마커만 크고 노랗게 표시
   onMarkerPress?: (id: string) => void;
 };
 
@@ -41,8 +42,8 @@ function buildHtml(center: LatLng, level: number, markers: MapMarker[], fit: boo
     html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; }
     .me {
       width: 14px; height: 14px; border-radius: 50%;
-      background: #222222; border: 3px solid #ffffff;
-      box-shadow: 0 0 0 6px rgba(34, 34, 34, 0.18);
+      background: #575254; border: 3px solid #ffffff;
+      box-shadow: 0 0 0 6px rgba(252, 211, 129, 0.55);
     }
   </style>
 </head>
@@ -70,8 +71,40 @@ function buildHtml(center: LatLng, level: number, markers: MapMarker[], fit: boo
       }
     };
     // 앱에서 불러 쓰는 함수: 지도 이동
+    // 12/10: 마커 모양 (온이 팔레트) - 보통은 작은 진회색 핀, 고른 기관은 크고 노란 핀
+    function pinImage(fill, stroke, w, h) {
+      var svg =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 24 32">' +
+        '<path d="M12 1C6 1 1 5.8 1 11.8 1 19.8 12 31 12 31s11-11.2 11-19.2C23 5.8 18 1 12 1z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.6"/>' +
+        '<circle cx="12" cy="11.8" r="4.2" fill="#ffffff"/></svg>';
+      return new kakao.maps.MarkerImage(
+        "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg),
+        new kakao.maps.Size(w, h),
+        { offset: new kakao.maps.Point(w / 2, h) } // 핀 끝이 기관 위치에 오게
+      );
+    }
+    var PIN_NORMAL, PIN_SELECTED;
+    var markerById = {};
+    var selectedId = null;
+    // 앱에서 불러 쓰는 함수: 고른 기관 마커만 크게·노랗게 + 맨 위로
+    window.setSelected = function (id) {
+      if (selectedId && markerById[selectedId]) {
+        markerById[selectedId].setImage(PIN_NORMAL);
+        markerById[selectedId].setZIndex(1);
+      }
+      selectedId = id;
+      if (id && markerById[id]) {
+        markerById[id].setImage(PIN_SELECTED);
+        markerById[id].setZIndex(10);
+      }
+    };
+    // 12/10: 지도가 많이 축소돼 있으면(여러 구가 다 보이는 상태) 동네가 보이게 확대한 뒤 이동
+    var moved = false; // 한 번이라도 이동했으면, 뒤늦은 "전체 맞추기"가 덮어쓰지 않게
     window.moveTo = function (lat, lng) {
-      if (map) map.panTo(new kakao.maps.LatLng(lat, lng));
+      if (!map) return;
+      moved = true;
+      if (map.getLevel() > 5) map.setLevel(4);
+      map.panTo(new kakao.maps.LatLng(lat, lng));
     };
   </script>
   <script
@@ -83,8 +116,15 @@ function buildHtml(center: LatLng, level: number, markers: MapMarker[], fit: boo
       sdkFailed();
     } else {
       kakao.maps.load(function () {
+        // 12/10: 크기 줄임 (보통 26×35 → 20×27, 고른 기관 40×53 → 28×37)
+        PIN_NORMAL = pinImage("#575254", "#ffffff", 26, 35); // 온이 선 색
+        PIN_SELECTED = pinImage("#FCD381", "#575254", 32, 41); // 온이 연필 노랑, 조금 더 크게
         var c = ${JSON.stringify(center)};
-        var list = ${JSON.stringify(markers)};
+        // 12/10: 좌표가 한국 밖(0·비어 있음·위도/경도 뒤바뀜)인 기관은 빼요
+        //   → 이런 점이 하나라도 있으면 "모든 마커 보이게"가 일본·바다까지 넓어져서 엉뚱한 데서 시작했어요
+        var list = ${JSON.stringify(markers)}.filter(function (m) {
+          return m.lat > 33 && m.lat < 39 && m.lng > 124 && m.lng < 132;
+        });
         map = new kakao.maps.Map(document.getElementById("map"), {
           center: new kakao.maps.LatLng(c.lat, c.lng),
           level: ${level},
@@ -93,20 +133,30 @@ function buildHtml(center: LatLng, level: number, markers: MapMarker[], fit: boo
           var marker = new kakao.maps.Marker({
             position: new kakao.maps.LatLng(m.lat, m.lng),
             title: m.name,
+            image: PIN_NORMAL,
           });
           marker.setMap(map);
+          markerById[m.id] = marker;
           kakao.maps.event.addListener(marker, "click", function () {
             send({ type: "markerPress", id: m.id });
           });
         });
         // 모든 마커가 보이게 지도 맞추기 (위 검색창·아래 카드에 가리지 않게 여백을 줘요)
-        if (${fit} && list.length > 1) {
-          var bounds = new kakao.maps.LatLngBounds();
-          list.forEach(function (m) { bounds.extend(new kakao.maps.LatLng(m.lat, m.lng)); });
-          map.setBounds(bounds, 170, 40, 250, 40);
-        } else if (${fit} && list.length === 1) {
-          map.setCenter(new kakao.maps.LatLng(list[0].lat, list[0].lng));
+        function fitAll() {
+          map.relayout(); // 화면 크기를 다시 재고 (처음엔 크기가 0이라 엉뚱하게 맞춰질 수 있어요)
+          if (${fit} && list.length > 1) {
+            var bounds = new kakao.maps.LatLngBounds();
+            list.forEach(function (m) { bounds.extend(new kakao.maps.LatLng(m.lat, m.lng)); });
+            map.setBounds(bounds, 170, 40, 250, 40);
+          } else if (${fit} && list.length === 1) {
+            map.setCenter(new kakao.maps.LatLng(list[0].lat, list[0].lng));
+          } else {
+            map.setCenter(new kakao.maps.LatLng(c.lat, c.lng)); // 기관이 없으면 기본 중심(송파)
+          }
         }
+        fitAll();
+        // 화면이 다 그려진 뒤 한 번 더 맞춰요 (12/10). 그사이 기관으로 이동했으면 건너뛰어요
+        setTimeout(function () { if (!moved) fitAll(); }, 400);
         send({ type: "ready" });
       });
     }
@@ -122,11 +172,16 @@ export default function KakaoMap({
   myLocation,
   fitToMarkers = false,
   focus,
+  selectedId = null,
   onMarkerPress,
 }: Props) {
   const webviewRef = useRef<ComponentRef<typeof WebView>>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [errorText, setErrorText] = useState("");
+  // 12/10: 어느 지도(html)가 준비됐는지. 마커가 바뀌어 지도를 새로 그리는 순간에 이동 요청이 오면
+  // 사라질 옛 지도에 이동을 보내 버려서 "검색 결과를 눌러도 이동 안 함" 문제가 있었어요
+  //   → 지금 그려진 지도가 준비된 뒤에만 이동을 보내요
+  const [readyHtml, setReadyHtml] = useState<string | null>(null);
 
   // 마커를 안 넘기면 테스트용으로 중심에 마커 하나를 찍어요
   const markerList = markers ?? [{ id: "test", name: "테스트 위치", ...center }];
@@ -154,15 +209,27 @@ export default function KakaoMap({
   // (이미 처리한 요청은 기억해서, 필터로 지도를 새로 그릴 때 엉뚱하게 다시 이동하지 않게)
   const lastFocusId = useRef<number | null>(null);
   useEffect(() => {
-    if (status !== "ready" || !focus || focus.id === lastFocusId.current) return;
+    if (status !== "ready" || readyHtml !== html) return; // 새 지도가 아직 준비 전이면 기다려요
+    if (!focus || focus.id === lastFocusId.current) return;
     webviewRef.current?.injectJavaScript(`window.moveTo(${focus.lat}, ${focus.lng}); true;`);
     lastFocusId.current = focus.id;
-  }, [status, focus]);
+  }, [status, readyHtml, html, focus]);
+
+  // 12/10: 고른 기관이 바뀌거나 지도를 새로 그리면, 그 마커를 크게·노랗게
+  useEffect(() => {
+    if (status !== "ready" || readyHtml !== html) return;
+    webviewRef.current?.injectJavaScript(
+      `window.setSelected(${JSON.stringify(selectedId)}); true;`,
+    );
+  }, [status, readyHtml, html, selectedId]);
 
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
       const msg = JSON.parse(event.nativeEvent.data);
-      if (msg.type === "ready") setStatus("ready");
+      if (msg.type === "ready") {
+        setStatus("ready");
+        setReadyHtml(html); // 이 지도가 준비됐다고 기억
+      }
       if (msg.type === "error") {
         setStatus("error");
         setErrorText(msg.message);
@@ -224,5 +291,5 @@ const styles = StyleSheet.create({
     padding: 24,
     backgroundColor: "#ffffff",
   },
-  message: { fontSize: 14, lineHeight: 20, color: "#555555", textAlign: "center" },
+  message: { fontSize: 14, lineHeight: 20, color: "#575254", textAlign: "center" },
 });

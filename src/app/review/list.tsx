@@ -8,6 +8,7 @@ import { colors, fontSize, radius } from "../../constants/theme";
 import type { Review } from "../../data/types";
 import { useAppStore } from "../../store/AppStore";
 import { formatDot, fromDateKey } from "../../utils/date";
+import LongVisitBadge, { isLongVisitReview } from "../../components/LongVisitBadge";
 
 // 시연용 예시 후기인지 (보민: 후기 데이터에 demo: true)
 const isDemo = (r: Review) => Boolean((r as Review & { demo?: boolean }).demo);
@@ -60,6 +61,7 @@ export default function PlaceReviewsScreen() {
                   <Text style={styles.verifiedText}>방문 인증</Text>
                 </View>
               ) : null}
+              {isLongVisitReview(r) && <LongVisitBadge />}
               <Text style={styles.date}>{formatDot(fromDateKey(r.date))}</Text>
             </View>
             {r.comment ? <Text style={styles.text}>“{r.comment}”</Text> : null}

@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
     top: ITEM_H * ((VISIBLE - 1) / 2),
     height: ITEM_H,
     borderRadius: 999,
-    backgroundColor: "#F1F2F0", // 연한 회색 띠 (초록 아님)
+    backgroundColor: "#F4EDE3", // 선택 줄 띠 (온이 종이 베이지)
   },
   wheelItem: { height: ITEM_H, alignItems: "center", justifyContent: "center" },
   wheelText: { fontSize: fontSize.body, color: colors.textMuted },

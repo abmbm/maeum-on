@@ -20,7 +20,14 @@ import type {
 import * as aiService from "../services/ai";
 import * as accountService from "../services/account";
 import * as appLockService from "../services/appLock";
-import { getMyProfile, toKoreanError, updateNickname, watchAuth } from "../services/auth";
+import {
+  getMyProfile,
+  toKoreanError,
+  updateAvatar,
+  updateNickname,
+  watchAuth,
+  type ProfileAvatar,
+} from "../services/auth";
 import * as bookmarkService from "../services/bookmarks";
 import * as counselingService from "../services/counseling";
 import * as diaryService from "../services/diary";
@@ -33,6 +40,8 @@ import { daysAgo, toDateKey } from "../utils/date";
 type AppStore = {
   nickname: string;
   updateNickname: (name: string) => Promise<void>; // 마이페이지 닉네임 수정. 실패하면 한국어 메시지로 에러를 던져요
+  avatar: ProfileAvatar; // 12/10: 프로필 이미지 (기본 / 온이)
+  setAvatar: (a: ProfileAvatar) => void; // 화면에 바로 바꾸고 저장, 실패하면 되돌려요
   account: { email: string; joinedAt: string; consentAt: string }; // 개인정보 화면용
   // 회원 탈퇴: 비밀번호 확인 → 내 기록 삭제(후기는 익명으로 남김) → 계정 삭제. 실패하면 한국어 메시지로 에러를 던져요
   deleteAccount: (password: string) => Promise<void>;
@@ -50,6 +59,8 @@ type AppStore = {
   getPlace: (id: string) => Place | undefined;
   reviews: Review[];
   addReview: (r: Omit<Review, "id" | "date">) => void;
+  deleteReview: (id: string) => void; // 12/10: 내 후기 삭제 (기관 통계에서도 빼요)
+  updateReview: (id: string, tags: string[], comment: string) => void; // 12/10: 내 후기 수정
   bookmarks: string[];
   toggleBookmark: (placeId: string) => void;
   // 상담 준비 리포트 AI (② 감정 흐름 + ③ 이야기해 볼 것)
@@ -75,6 +86,16 @@ function countStreak(diaries: Diary[]): number {
 }
 
 // 저장 실패 안내 (화면은 기다리지 않고 바로 넘어가니까, 실패하면 알림으로 알려줘요)
+// 12/10: 후기 수정·삭제 실패 → 이유(오류 코드)를 같이 보여줘요. 예: permission-denied = 보안 규칙이 막음
+function showReviewError(title: string, e: unknown) {
+  console.warn(`[${title}]`, e);
+  const code = (e as { code?: string })?.code;
+  Alert.alert(
+    title,
+    code ? `오류 코드: ${code}` : e instanceof Error ? e.message : "잠시 후 다시 시도해 주세요.",
+  );
+}
+
 function showSaveError(error: unknown) {
   console.warn("[저장 실패]", error);
   Alert.alert("저장하지 못했어요", "인터넷 연결을 확인하고 다시 시도해 주세요.");
@@ -83,6 +104,7 @@ function showSaveError(error: unknown) {
 export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [uid, setUid] = useState<string | null>(null);
   const [nickname, setNickname] = useState("");
+  const [avatar, setAvatarState] = useState<ProfileAvatar>("default");
   const [email, setEmail] = useState("");
   const [joinedAt, setJoinedAt] = useState("");
   const [consentAt, setConsentAt] = useState("");
@@ -147,7 +169,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setReviews([]);
       return;
     }
-    return reviewService.watchReviews(uid, setReviews, (e) => console.warn("[후기 불러오기 실패]", e));
+    return reviewService.watchReviews(uid, setReviews, (e) =>
+      console.warn("[후기 불러오기 실패]", e),
+    );
   }, [uid]);
 
   // 로그인하면 내 상담 기록을 불러오고, 로그아웃하면 비워요
@@ -165,6 +189,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!uid) {
       setNickname("");
+      setAvatarState("default");
       setDiaries([]);
       setDiariesLoading(false);
       return;
@@ -173,6 +198,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     getMyProfile()
       .then((profile) => {
         setNickname(profile?.nickname ?? "");
+        setAvatarState(profile?.avatar ?? "default");
         setJoinedAt(profile?.joinedAt ?? "");
         setConsentAt(profile?.consentAt ?? "");
       })
@@ -190,6 +216,24 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     );
   }, [uid]);
 
+  // 12/10: 바뀐 기관 통계(태그 비율·후기 수)를 기관 목록에 바로 반영 (null이면 그대로)
+  const applyPlaceStats = (placeId: string, stats: reviewService.PlaceStats | null) => {
+    if (!stats) return;
+    setPlaces((prev) =>
+      prev.map((p) =>
+        p.id === placeId
+          ? {
+              ...p,
+              styleStats: stats.styleStats,
+              topTags: stats.topTags,
+              styleCounts: stats.styleCounts,
+              reviewCount: stats.reviewCount,
+            }
+          : p,
+      ),
+    );
+  };
+
   const store: AppStore = {
     nickname,
     updateNickname: async (name) => {
@@ -200,6 +244,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         throw new Error(toKoreanError(e));
       }
       setNickname(name.trim());
+    },
+    avatar,
+    setAvatar: (a) => {
+      const prev = avatar;
+      setAvatarState(a);
+      updateAvatar(a).catch((e) => {
+        setAvatarState(prev);
+        showSaveError(e);
+      });
     },
     account: { email, joinedAt, consentAt },
     deleteAccount: async (password) => {
@@ -262,6 +315,19 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           ),
         )
         .catch(showSaveError);
+    },
+    // 12/10: 내 후기 수정·삭제. 후기 목록은 실시간 감시라 자동으로 바뀌고, 기관 통계만 바로 반영해요
+    deleteReview: (id) => {
+      reviewService
+        .deleteReview(id)
+        .then(({ placeId, stats }) => applyPlaceStats(placeId, stats))
+        .catch((e) => showReviewError("후기를 지우지 못했어요", e));
+    },
+    updateReview: (id, tags, comment) => {
+      reviewService
+        .updateReview(id, tags, comment)
+        .then(({ placeId, stats }) => applyPlaceStats(placeId, stats))
+        .catch((e) => showReviewError("후기를 고치지 못했어요", e));
     },
     bookmarks,
     // 화면에 먼저 바로 반영하고 저장해요. 저장에 실패하면 원래대로 되돌려요

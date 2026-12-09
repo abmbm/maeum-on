@@ -16,7 +16,11 @@ export type UserProfile = {
   joinedAt: string; // "2026-10-26" 형식
   consent: boolean; // 민감정보 동의 여부
   consentAt?: string;
+  avatar?: ProfileAvatar; // 12/10: 프로필 이미지 (없으면 기본)
 };
+
+// 프로필 이미지 종류: 기본(사람 아이콘) / 온이 캐릭터. 갤러리 사진은 추후
+export type ProfileAvatar = "default" | "oni";
 
 // 오늘 날짜를 "2026-10-26" 형식 문자열로
 function todayString(): string {
@@ -67,6 +71,13 @@ export async function updateNickname(nickname: string): Promise<void> {
   const user = auth.currentUser;
   if (!user) throw new Error("로그인이 필요해요.");
   await setDoc(doc(db, "users", user.uid), { nickname: nickname.trim() }, { merge: true });
+}
+
+// 12/10: 프로필 이미지 바꾸기 (마이페이지 프로필 동그라미를 눌러서)
+export async function updateAvatar(avatar: ProfileAvatar): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) throw new Error("로그인이 필요해요.");
+  await setDoc(doc(db, "users", user.uid), { avatar }, { merge: true });
 }
 
 // 내 프로필 불러오기 (닉네임, 동의 여부 확인용)

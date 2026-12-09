@@ -8,6 +8,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -70,6 +72,9 @@ export default function MapScreen() {
   const [toast, setToast] = useState<ToastMessage>(null);
   const [cardHeight, setCardHeight] = useState(0); // 알림을 카드 바로 위에 띄우려고 재요
   const [recIds, setRecIds] = useState<string[] | null>(null); // AI 추천 기관만 보기
+  // 검색 결과 목록을 보여줄지. 12/10 고침: 키보드가 닫힐 때(onBlur) 목록이 먼저 사라져서
+  // 결과를 눌러도 아무 일이 없던 문제 → 목록은 "기관을 고르거나 검색어를 지울 때"만 닫혀요
+  const [searchFocused, setSearchFocused] = useState(false);
 
   // 추천 화면에서 "지도에서 보기"로 오면: 추천 기관만 보이게 + 고른 기관으로 이동
   useEffect(() => {
@@ -167,6 +172,16 @@ export default function MapScreen() {
     router.setParams({ focusId: undefined, ids: undefined });
   };
 
+  // 12/10 검색 흐름: 입력하는 동안은 찾은 기관만 보이고, 하나를 고르면(목록 누르기·키보드 검색·마커)
+  // 검색어를 지워서 다른 기관들도 다시 보이게 하고, 고른 기관으로 이동 + 카드 표시
+  const pickPlace = (p: Place) => {
+    setSelectedId(p.id);
+    setQuery("");
+    setSearchFocused(false);
+    Keyboard.dismiss();
+    setFocus({ lat: p.lat, lng: p.lng, id: Date.now() });
+  };
+
   const typeFilters = filters.filter((f) => f !== NIGHT);
   const visible = places.filter((p: Place) => {
     if (recIds && !recIds.includes(p.id)) return false;
@@ -190,7 +205,13 @@ export default function MapScreen() {
           myLocation={myLocation}
           fitToMarkers
           focus={focus}
-          onMarkerPress={setSelectedId}
+          selectedId={selected?.id ?? null} // 12/10: 카드에 보이는 기관 마커를 크고 노랗게
+          onMarkerPress={(id) => {
+            // 검색 중에 마커를 누르면 그 기관을 고른 것으로 (검색어도 지워요)
+            const p = places.find((x) => x.id === id);
+            if (query && p) pickPlace(p);
+            else setSelectedId(id);
+          }}
         />
       </View>
 
@@ -203,9 +224,70 @@ export default function MapScreen() {
             placeholder="지역이나 기관 이름을 검색하세요"
             placeholderTextColor={colors.textMuted}
             value={query}
-            onChangeText={setQuery}
+            onChangeText={(t) => {
+              setQuery(t);
+              setSearchFocused(true);
+            }}
+            onFocus={() => setSearchFocused(true)}
+            returnKeyType="search"
+            // 키보드의 검색 버튼 → 찾은 첫 기관을 골라요
+            onSubmitEditing={() => {
+              if (visible[0]) pickPlace(visible[0]);
+            }}
           />
+          {/* ✕ 검색어 지우기 */}
+          {query.length > 0 && (
+            <Pressable
+              onPress={() => setQuery("")}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="검색어 지우기"
+            >
+              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+            </Pressable>
+          )}
         </View>
+        {/* 검색 결과 목록 (입력 중에만). 누르면 그 기관으로
+            12/10: 다섯 곳만 자르지 않고 전부 보여주되, 상자 높이를 정해서 그 안에서 스크롤 */}
+        {query.trim().length > 0 && searchFocused && (
+          <View style={styles.results}>
+            {visible.length === 0 ? (
+              <Text style={styles.resultEmpty}>찾는 기관이 없어요</Text>
+            ) : (
+              <>
+                <Text style={styles.resultCount}>{visible.length}곳 찾았어요</Text>
+                <ScrollView
+                  style={styles.resultList}
+                  keyboardShouldPersistTaps="handled" // 키보드가 떠 있어도 한 번에 눌리게
+                  nestedScrollEnabled
+                >
+                  {visible.map((p) => (
+                    <Pressable
+                      key={p.id}
+                      onPress={() => pickPlace(p)}
+                      style={({ pressed }) => [
+                        styles.resultRow,
+                        styles.resultDivider,
+                        pressed && { backgroundColor: colors.surface },
+                      ]}
+                      accessibilityRole="button"
+                    >
+                      <Ionicons name="location-outline" size={16} color={colors.textSub} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.resultName} numberOfLines={1}>
+                          {p.name}
+                        </Text>
+                        <Text style={styles.resultAddr} numberOfLines={1}>
+                          {p.address}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </>
+            )}
+          </View>
+        )}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -229,7 +311,14 @@ export default function MapScreen() {
               style={({ pressed }) => [styles.aiButton, pressed && { opacity: 0.85 }]}
               accessibilityLabel="나에게 맞는 기관 AI 추천 받기"
             >
-              <Ionicons name="sparkles" size={15} color={colors.onPrimary} />
+              {/* 12/10: 반짝이 아이콘 → 마음온 캐릭터 '온이' */}
+              <View style={styles.aiLogoBox}>
+                <Image
+                  source={require("../../../assets/images/maeumon-logo.png")}
+                  style={styles.aiLogo}
+                  resizeMode="contain"
+                />
+              </View>
               <Text style={styles.aiButtonText}>
                 {recIds ? `AI 추천 ${recIds.length}곳` : "AI 추천"}
               </Text>
@@ -363,6 +452,39 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, fontSize: fontSize.body - 1, color: colors.text },
   filters: { gap: 8, paddingRight: 16 },
+  results: {
+    marginTop: 6,
+    borderRadius: radius.lg,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: "hidden",
+    elevation: 3,
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  resultRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  resultDivider: { borderTopWidth: 1, borderTopColor: colors.border },
+  resultName: { fontSize: fontSize.small + 1, fontWeight: "700", color: colors.text },
+  resultAddr: { fontSize: fontSize.tiny + 1, color: colors.textMuted, marginTop: 2 },
+  resultEmpty: { padding: 14, fontSize: fontSize.small, color: colors.textSub },
+  resultCount: {
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 6,
+    fontSize: fontSize.tiny + 1,
+    fontWeight: "700",
+    color: colors.textMuted,
+  },
+  resultList: { maxHeight: 260 }, // 4곳 정도 보이고 나머지는 상자 안에서 스크롤
   toolRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   toolLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
   aiButton: {
@@ -370,7 +492,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     height: 40,
-    paddingHorizontal: 14,
+    paddingLeft: 5,
+    paddingRight: 14,
     borderRadius: 20,
     backgroundColor: colors.primary,
     elevation: 2,
@@ -379,6 +502,16 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
   },
+  aiLogoBox: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  aiLogo: { width: 28, height: 28 },
   aiButtonText: { fontSize: fontSize.small + 1, fontWeight: "800", color: colors.onPrimary },
   allButton: {
     height: 40,

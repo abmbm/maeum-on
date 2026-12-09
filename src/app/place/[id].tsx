@@ -2,21 +2,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import * as WebBrowser from "expo-web-browser";
+import { Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppButton, Header, Screen } from "../../components";
+import LongVisitBadge, { isLongVisitReview } from "../../components/LongVisitBadge";
 import Toast, { type ToastMessage } from "../../components/Toast";
-import type { PlaceType } from "../../constants/places";
 import { colors, fontSize, radius } from "../../constants/theme";
 import type { Review } from "../../data/types";
 import { useAppStore } from "../../store/AppStore";
-
-// 사진이 없어서 기관 유형 아이콘으로 대신해요
-const TYPE_ICON: Record<PlaceType, keyof typeof Ionicons.glyphMap> = {
-  정신건강의학과: "medkit-outline",
-  심리상담소: "chatbubbles-outline",
-  정신건강복지센터: "home-outline",
-};
 
 // 시연용 예시 후기인지 (보민: 후기 데이터에 demo: true)
 const isDemo = (r: Review) => Boolean((r as Review & { demo?: boolean }).demo);
@@ -79,15 +73,29 @@ export default function PlaceDetailScreen() {
   return (
     <Screen edges={["bottom"]}>
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-        {/* 기관 이미지 자리: 사진 대신 유형 아이콘 */}
+        {/* 기관 이미지 자리 (12/10)
+            - 병원 사진은 저작권 때문에 앱에 직접 넣지 않고, 온이 그림을 보여줘요
+            - 실제 사진은 [카카오맵에서 사진 보기]로 카카오맵 장소 페이지를 열어서 봐요 (공식 링크 방식) */}
         <View style={styles.image}>
-          <View style={styles.imageIcon}>
-            <Ionicons
-              name={TYPE_ICON[place.type] ?? "business-outline"}
-              size={40}
-              color={colors.textSub}
-            />
-          </View>
+          <Image
+            source={require("../../../assets/images/maeumon-logo.png")}
+            style={styles.imageLogo}
+            resizeMode="contain"
+            accessibilityLabel="마음온 캐릭터 온이"
+          />
+          <Pressable
+            style={styles.photoBtn}
+            onPress={() =>
+              WebBrowser.openBrowserAsync(
+                `https://map.kakao.com/link/search/${encodeURIComponent(place.name)}`,
+              )
+            }
+            accessibilityRole="link"
+            accessibilityLabel="카카오맵에서 병원 사진 보기"
+          >
+            <Ionicons name="images-outline" size={14} color={colors.text} />
+            <Text style={styles.photoBtnText}>카카오맵에서 사진 보기</Text>
+          </Pressable>
           <View style={[styles.imageButtons, { top: insets.top + 8 }]}>
             <Pressable
               style={styles.roundBtn}
@@ -224,6 +232,7 @@ export default function PlaceDetailScreen() {
                       <Text style={styles.verifiedText}>방문 인증</Text>
                     </View>
                   ) : null}
+                  {isLongVisitReview(r) && <LongVisitBadge />}
                 </View>
                 {r.comment ? <Text style={styles.reviewText}>“{r.comment}”</Text> : null}
                 <Text style={styles.reviewTags}>{r.tags.map((t) => `#${t}`).join("  ")}</Text>
@@ -249,18 +258,26 @@ export default function PlaceDetailScreen() {
 const styles = StyleSheet.create({
   image: {
     height: 200,
-    backgroundColor: colors.surfaceStrong,
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },
-  imageIcon: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
+  imageLogo: { width: 120, height: 120 },
+  photoBtn: {
+    position: "absolute",
+    right: 16,
+    bottom: 28, // 아래 흰 시트가 살짝 덮어서 그 위로
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    height: 30,
+    paddingHorizontal: 12,
+    borderRadius: 15,
     backgroundColor: colors.bg,
-    alignItems: "center",
-    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.border,
   },
+  photoBtnText: { fontSize: fontSize.tiny + 1, fontWeight: "700", color: colors.text },
   imageButtons: {
     position: "absolute",
     left: 16,

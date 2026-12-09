@@ -6,17 +6,20 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Header, Screen } from "../../components";
+import ActionSheet from "../../components/ActionSheet";
 import EmptyState from "../../components/EmptyState";
 import { colors, fontSize, radius } from "../../constants/theme";
 import type { Review } from "../../data/types";
 import { useAppStore } from "../../store/AppStore";
 import { formatDot, fromDateKey } from "../../utils/date";
+import LongVisitBadge, { isLongVisitReview } from "../../components/LongVisitBadge";
 
 const PREVIEW = 2; // 기관마다 처음에 보여줄 후기 수 (나머지는 "더 보기")
 
 export default function MyReviewsScreen() {
-  const { reviews, getPlace } = useAppStore();
+  const { reviews, getPlace, deleteReview } = useAppStore();
   const [expanded, setExpanded] = useState<string[]>([]);
+  const [deleteId, setDeleteId] = useState<string | null>(null); // 12/10: 삭제 확인 창에 띄울 후기
 
   // 내 후기를 최신순으로 → 기관별로 묶기
   const myReviews = reviews.filter((r) => r.mine).sort((a, b) => b.date.localeCompare(a.date));
@@ -93,6 +96,26 @@ export default function MyReviewsScreen() {
                             <Text style={styles.verifiedText}>방문 인증</Text>
                           </View>
                         )}
+                        {isLongVisitReview(r) && <LongVisitBadge />}
+                        {/* 12/10: 오른쪽 끝 ✏️ 수정 / 🗑 삭제 */}
+                        <View style={styles.itemActions}>
+                          <Pressable
+                            onPress={() =>
+                              router.push({ pathname: "/review/new", params: { reviewId: r.id } })
+                            }
+                            hitSlop={10}
+                            accessibilityLabel="이 후기 수정"
+                          >
+                            <Ionicons name="create-outline" size={17} color={colors.textMuted} />
+                          </Pressable>
+                          <Pressable
+                            onPress={() => setDeleteId(r.id)}
+                            hitSlop={10}
+                            accessibilityLabel="이 후기 삭제"
+                          >
+                            <Ionicons name="trash-outline" size={16} color={colors.textMuted} />
+                          </Pressable>
+                        </View>
                       </View>
                       {r.comment ? <Text style={styles.comment}>“{r.comment}”</Text> : null}
                       <Text style={styles.tags}>{r.tags.map((t) => `#${t}`).join("  ")}</Text>
@@ -112,6 +135,24 @@ export default function MyReviewsScreen() {
           </>
         )}
       </ScrollView>
+
+      {/* 후기 삭제 확인 */}
+      <ActionSheet
+        visible={deleteId !== null}
+        title="이 후기를 삭제할까요?"
+        message="삭제하면 기관의 진료 스타일 통계에서도 빠져요. 되돌릴 수 없어요."
+        actions={[
+          {
+            label: "삭제",
+            destructive: true,
+            onPress: () => {
+              if (deleteId) deleteReview(deleteId);
+              setDeleteId(null);
+            },
+          },
+        ]}
+        onClose={() => setDeleteId(null)}
+      />
     </Screen>
   );
 }
@@ -145,6 +186,7 @@ const styles = StyleSheet.create({
   item: { paddingHorizontal: 16, paddingVertical: 14, gap: 6 },
   itemDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   itemHead: { flexDirection: "row", alignItems: "center", gap: 6 },
+  itemActions: { flexDirection: "row", alignItems: "center", gap: 16, marginLeft: "auto" }, // 줄 오른쪽 끝
   date: { fontSize: fontSize.tiny + 1, color: colors.textMuted },
   latest: { fontSize: fontSize.tiny, fontWeight: "700", color: colors.text },
   verified: {

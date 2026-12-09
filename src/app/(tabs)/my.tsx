@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -36,8 +37,9 @@ type Notice =
   | null;
 
 export default function MyScreen() {
-  const { nickname, diaries, streakDays, updateNickname } = useAppStore();
+  const { nickname, diaries, streakDays, updateNickname, avatar, setAvatar } = useAppStore();
   const [notice, setNotice] = useState<Notice>(null);
+  const [avatarOpen, setAvatarOpen] = useState(false); // 12/10: 프로필 이미지 고르기 창
 
   // 닉네임 수정 창
   const [editOpen, setEditOpen] = useState(false);
@@ -90,12 +92,30 @@ export default function MyScreen() {
   return (
     <Screen edges={["top"]}>
       <ScrollView contentContainerStyle={styles.container}>
-
         {/* 프로필 */}
         <View style={styles.profile}>
-          <View style={styles.avatar}>
-            <Ionicons name="person" size={28} color={colors.textSub} />
-          </View>
+          {/* 12/10: 프로필 동그라미를 누르면 이미지 고르기 (기본 / 온이) */}
+          <Pressable
+            onPress={() => setAvatarOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="프로필 이미지 바꾸기"
+          >
+            <View style={styles.avatar}>
+              {avatar === "oni" ? (
+                <Image
+                  source={require("../../../assets/images/oni-profile.png")}
+                  style={styles.avatarImage}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Ionicons name="person" size={28} color={colors.textSub} />
+              )}
+            </View>
+            {/* 오른쪽 아래 작은 카메라: 바꿀 수 있다는 표시 */}
+            <View style={styles.avatarBadge}>
+              <Ionicons name="camera" size={11} color={colors.textSub} />
+            </View>
+          </Pressable>
           <View style={{ flex: 1 }}>
             {/* 이름 옆 연필을 누르면 닉네임을 바꿀 수 있어요 */}
             <Pressable
@@ -152,6 +172,30 @@ export default function MyScreen() {
         </Pressable>
       </ScrollView>
 
+      {/* 12/10: 프로필 이미지 고르기 */}
+      <ActionSheet
+        visible={avatarOpen}
+        title="프로필 이미지"
+        message="갤러리 사진으로 바꾸기는 준비 중이에요."
+        actions={[
+          {
+            label: "온이 캐릭터",
+            onPress: () => {
+              setAvatar("oni");
+              setAvatarOpen(false);
+            },
+          },
+          {
+            label: "기본 프로필",
+            onPress: () => {
+              setAvatar("default");
+              setAvatarOpen(false);
+            },
+          },
+        ]}
+        onClose={() => setAvatarOpen(false)}
+      />
+
       {/* 안내 창 (옆으로 밀거나 바깥을 누르면 닫혀요) */}
       <ActionSheet
         visible={notice?.type === "soon"}
@@ -196,13 +240,22 @@ export default function MyScreen() {
               returnKeyType="done"
             />
             <Text style={styles.dialogHint}>
-              {editError ? <Text style={styles.dialogError}>{editError}</Text> : "10자까지 쓸 수 있어요."}
+              {editError ? (
+                <Text style={styles.dialogError}>{editError}</Text>
+              ) : (
+                "10자까지 쓸 수 있어요."
+              )}
             </Text>
             {saving ? (
               <ActivityIndicator color={colors.textSub} style={{ paddingVertical: 12 }} />
             ) : (
               <View style={styles.dialogButtons}>
-                <AppButton label="취소" variant="secondary" onPress={closeEdit} style={{ flex: 1 }} />
+                <AppButton
+                  label="취소"
+                  variant="secondary"
+                  onPress={closeEdit}
+                  style={{ flex: 1 }}
+                />
                 <AppButton label="저장" onPress={saveNickname} style={{ flex: 1 }} />
               </View>
             )}
@@ -222,6 +275,21 @@ const styles = StyleSheet.create({
     height: 56,
     borderRadius: 28,
     backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden", // 이미지를 동그랗게 자르기
+  },
+  avatarImage: { width: 56, height: 56 },
+  avatarBadge: {
+    position: "absolute",
+    right: -2,
+    bottom: -2,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },

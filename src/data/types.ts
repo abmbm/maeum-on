@@ -62,6 +62,7 @@ export type Review = {
   tags: string[];
   comment: string;
   verified: boolean; // 방문 인증 여부
+  visits?: number; // 12/10: 후기 쓸 때 그 기관 상담 기록 수 (4 이상이면 '4회 방문 후기' 배지)
   date: string;
   mine?: boolean; // 내가 쓴 후기인지 (마이페이지 '내가 쓴 후기'용, 작성자 정보는 화면에 안 보내요)
 };

@@ -3,10 +3,9 @@
 // - 전에 골라 둔 성향이 있으면: "이렇게 파악했어요" 확인 후 바로 추천
 // - 매칭률은 다른 사람들의 성향 후기 비율로 계산해요 (별점·순위가 아니라 '나와 맞는지')
 // - 보민 recommendPlaces/saveStylePrefs가 있으면 그걸 쓰고, 없으면 아래 임시 계산을 써요
-import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AppButton, Header, Screen } from "../components";
 import { colors, fontSize, radius } from "../constants/theme";
 import type { Place } from "../data/types";
@@ -54,8 +53,14 @@ const sameTags = (a: string[], b: string[]) =>
 function Bot({ children }: { children: React.ReactNode }) {
   return (
     <View style={styles.botRow}>
+      {/* 12/10: 나뭇잎 아이콘 → 마음온 캐릭터 '온이'가 말해요 */}
       <View style={styles.botAvatar}>
-        <Ionicons name="leaf" size={14} color={colors.onPrimary} />
+        <Image
+          source={require("../../assets/images/maeumon-logo.png")}
+          style={styles.botLogo}
+          resizeMode="contain"
+          accessibilityLabel="온이"
+        />
       </View>
       <View style={styles.botBubble}>{children}</View>
     </View>
@@ -293,14 +298,18 @@ const styles = StyleSheet.create({
   pair: { gap: 10 },
   botRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, paddingRight: 40 },
   botAvatar: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: colors.primary,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
     marginTop: 2,
   },
+  botLogo: { width: 30, height: 30 },
   botBubble: {
     flexShrink: 1,
     padding: 14,
