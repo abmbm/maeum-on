@@ -17,8 +17,8 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
+        tabBarActiveTintColor: colors.tabActive,
+        tabBarInactiveTintColor: colors.tabInactive,
         tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
         tabBarStyle: { borderTopColor: colors.border, backgroundColor: colors.bg }, // 아래 탭 줄도 화면 배경색과 같게
       }}

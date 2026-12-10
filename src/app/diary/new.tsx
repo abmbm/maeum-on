@@ -17,6 +17,7 @@ import { AppButton, Chip, EmotionIcon, Header, Screen, TextField } from "../../c
 import ActionSheet from "../../components/ActionSheet";
 import DatePickerField from "../../components/DatePickerField";
 import IntensitySlider from "../../components/IntensitySlider";
+import MedicinePicker from "../../components/MedicinePicker";
 import {
   DAILY_TAG_ICONS,
   DAILY_TAGS,
@@ -30,7 +31,7 @@ import { formatKoreanFull, fromDateKey, toDateKey } from "../../utils/date";
 
 export default function DiaryEditScreen() {
   const { id, date } = useLocalSearchParams<{ id?: string; date?: string }>();
-  const { diaries, addDiary, updateDiary } = useAppStore();
+  const { diaries, addDiary, updateDiary, searchMedicines } = useAppStore();
   const existing = id ? diaries.find((d) => d.id === id) : undefined;
   const initialDate = existing?.date ?? date ?? toDateKey(new Date());
 
@@ -39,6 +40,8 @@ export default function DiaryEditScreen() {
   const [intensity, setIntensity] = useState(existing?.intensity ?? 3);
   const [tags, setTags] = useState<string[]>(existing?.tags ?? []);
   const [memo, setMemo] = useState(existing?.memo ?? "");
+  const [medicines, setMedicines] = useState<string[]>(existing?.medicines ?? []);
+  const tookMedicine = tags.includes("약 복용");
   const [sliding, setSliding] = useState(false);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   // 슬라이더를 미는 동안 스크롤 잠그기 (화면 다시 그리기를 기다리지 않고 즉시)
@@ -60,14 +63,23 @@ export default function DiaryEditScreen() {
     const dateKey = toDateKey(pickedDate);
     // AI 한 줄 정리는 저장되면 서버 함수(functions/index.js)가 자동으로 만들어요
     if (existing) {
-      updateDiary({ ...existing, date: dateKey, emotion, intensity, tags, memo });
+      // '약 복용' 태그를 뺐으면 먹은 약도 비워요
+      const meds = tookMedicine ? medicines : [];
+      updateDiary({ ...existing, date: dateKey, emotion, intensity, tags, memo, medicines: meds });
       // 날짜를 바꾸면 일기 id(=날짜)도 바뀌어서, 이전 상세 화면은 기록을 못 찾아요 → 홈으로 바로 이동
       if (dateKey !== existing.date) {
         router.dismissTo("/home");
         return;
       }
     } else {
-      addDiary({ date: dateKey, emotion, intensity, tags, memo });
+      addDiary({
+        date: dateKey,
+        emotion,
+        intensity,
+        tags,
+        memo,
+        ...(tookMedicine && medicines.length > 0 ? { medicines } : {}),
+      });
     }
     router.back();
   };
@@ -170,6 +182,10 @@ export default function DiaryEditScreen() {
               />
             ))}
           </View>
+          {/* '약 복용'을 고르면 먹은 약 이름을 찾아서 기록 */}
+          {tookMedicine && (
+            <MedicinePicker value={medicines} onChange={setMedicines} search={searchMedicines} />
+          )}
 
           {/* 자유 메모 */}
           <Text style={styles.label}>자유 메모</Text>

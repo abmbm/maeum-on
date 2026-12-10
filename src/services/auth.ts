@@ -20,7 +20,7 @@ export type UserProfile = {
 };
 
 // 프로필 이미지 종류: 기본(사람 아이콘) / 온이 캐릭터. 갤러리 사진은 추후
-export type ProfileAvatar = "default" | "oni";
+export type ProfileAvatar = "default" | "oni" | "photo"; // photo: 갤러리 사진 (사진은 휴대폰에만 저장)
 
 // 오늘 날짜를 "2026-10-26" 형식 문자열로
 function todayString(): string {

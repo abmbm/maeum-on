@@ -63,6 +63,10 @@ export default function DiaryDetailScreen() {
               ))}
             </View>
           )}
+          {/* 12/10: '약 복용' 때 기록한 약 이름 */}
+          {diary.medicines && diary.medicines.length > 0 && (
+            <Text style={styles.medicines}>💊 {diary.medicines.join(", ")}</Text>
+          )}
         </View>
 
         {/* AI 한 줄 정리 (서버가 만들어 넣으면 실시간으로 바뀌어요) */}
@@ -150,6 +154,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   tagText: { fontSize: fontSize.tiny + 1, color: colors.textSub },
+  medicines: {
+    marginTop: 8,
+    paddingHorizontal: 12,
+    textAlign: "center",
+    fontSize: fontSize.small,
+    lineHeight: 19,
+    color: colors.textSub,
+  },
   aiCard: {
     marginTop: 28,
     padding: 18,

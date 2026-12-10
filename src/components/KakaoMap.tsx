@@ -72,11 +72,13 @@ function buildHtml(center: LatLng, level: number, markers: MapMarker[], fit: boo
     };
     // 앱에서 불러 쓰는 함수: 지도 이동
     // 12/10: 마커 모양 (온이 팔레트) - 보통은 작은 진회색 핀, 고른 기관은 크고 노란 핀
-    function pinImage(fill, stroke, w, h) {
+    // dot: 핀 가운데 동그라미 색 (없으면 흰색)
+    // sw: 테두리 두께 (없으면 1.6)
+    function pinImage(fill, stroke, w, h, dot, sw) {
       var svg =
         '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 24 32">' +
-        '<path d="M12 1C6 1 1 5.8 1 11.8 1 19.8 12 31 12 31s11-11.2 11-19.2C23 5.8 18 1 12 1z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.6"/>' +
-        '<circle cx="12" cy="11.8" r="4.2" fill="#ffffff"/></svg>';
+        '<path d="M12 1C6 1 1 5.8 1 11.8 1 19.8 12 31 12 31s11-11.2 11-19.2C23 5.8 18 1 12 1z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (sw || 1.6) + '"/>' +
+        '<circle cx="12" cy="11.8" r="4.2" fill="' + (dot || "#ffffff") + '"/></svg>';
       return new kakao.maps.MarkerImage(
         "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg),
         new kakao.maps.Size(w, h),
@@ -117,8 +119,10 @@ function buildHtml(center: LatLng, level: number, markers: MapMarker[], fit: boo
     } else {
       kakao.maps.load(function () {
         // 12/10: 크기 줄임 (보통 26×35 → 20×27, 고른 기관 40×53 → 28×37)
-        PIN_NORMAL = pinImage("#575254", "#ffffff", 26, 35); // 온이 선 색
-        PIN_SELECTED = pinImage("#FCD381", "#575254", 32, 41); // 온이 연필 노랑, 조금 더 크게
+        // 12/10 오후: 기본 핀도 온이 연필 노랑으로. 고른 기관은 더 크고 가운데 점이 테라코타라 구분돼요
+        // 얇은 테두리: 회색 대신 노랑을 진하게 한 꿀색 (탁하지 않고 핀이 또렷해 보여요)
+        PIN_NORMAL = pinImage("#FCD381", "#D99A2B", 26, 35, null, 0.8);
+        PIN_SELECTED = pinImage("#FCD381", "#D99A2B", 34, 44, "#C8654D", 0.8);
         var c = ${JSON.stringify(center)};
         // 12/10: 좌표가 한국 밖(0·비어 있음·위도/경도 뒤바뀜)인 기관은 빼요
         //   → 이런 점이 하나라도 있으면 "모든 마커 보이게"가 일본·바다까지 넓어져서 엉뚱한 데서 시작했어요

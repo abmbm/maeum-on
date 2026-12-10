@@ -2,10 +2,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import * as WebBrowser from "expo-web-browser";
-import { Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppButton, Header, Screen } from "../../components";
+import KakaoMap from "../../components/KakaoMap";
 import LongVisitBadge, { isLongVisitReview } from "../../components/LongVisitBadge";
 import Toast, { type ToastMessage } from "../../components/Toast";
 import { colors, fontSize, radius } from "../../constants/theme";
@@ -73,29 +73,18 @@ export default function PlaceDetailScreen() {
   return (
     <Screen edges={["bottom"]}>
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-        {/* 기관 이미지 자리 (12/10)
-            - 병원 사진은 저작권 때문에 앱에 직접 넣지 않고, 온이 그림을 보여줘요
-            - 실제 사진은 [카카오맵에서 사진 보기]로 카카오맵 장소 페이지를 열어서 봐요 (공식 링크 방식) */}
+        {/* 맨 위: 이 기관 위치 작은 지도 (12/10 오후)
+            - 병원 사진은 저작권 때문에 앱에 넣지 않고, 대신 위치를 보여줘요
+            - 화면을 스크롤할 때 지도가 손가락을 가로채지 않게 터치는 막아 뒀어요 */}
         <View style={styles.image}>
-          <Image
-            source={require("../../../assets/images/maeumon-logo.png")}
-            style={styles.imageLogo}
-            resizeMode="contain"
-            accessibilityLabel="마음온 캐릭터"
-          />
-          <Pressable
-            style={styles.photoBtn}
-            onPress={() =>
-              WebBrowser.openBrowserAsync(
-                `https://map.kakao.com/link/search/${encodeURIComponent(place.name)}`,
-              )
-            }
-            accessibilityRole="link"
-            accessibilityLabel="카카오맵에서 병원 사진 보기"
-          >
-            <Ionicons name="images-outline" size={14} color={colors.text} />
-            <Text style={styles.photoBtnText}>카카오맵에서 사진 보기</Text>
-          </Pressable>
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <KakaoMap
+              center={{ lat: place.lat, lng: place.lng }}
+              level={4}
+              markers={[{ id: place.id, name: place.name, lat: place.lat, lng: place.lng }]}
+              selectedId={place.id}
+            />
+          </View>
           <View style={[styles.imageButtons, { top: insets.top + 8 }]}>
             <Pressable
               style={styles.roundBtn}
@@ -257,27 +246,10 @@ export default function PlaceDetailScreen() {
 
 const styles = StyleSheet.create({
   image: {
-    height: 200,
+    height: 220, // 아래 흰 시트가 24만큼 덮어서, 핀이 가려지지 않게 조금 높게
     backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
+    overflow: "hidden",
   },
-  imageLogo: { width: 120, height: 120 },
-  photoBtn: {
-    position: "absolute",
-    right: 16,
-    bottom: 28, // 아래 흰 시트가 살짝 덮어서 그 위로
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    height: 30,
-    paddingHorizontal: 12,
-    borderRadius: 15,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  photoBtnText: { fontSize: fontSize.tiny + 1, fontWeight: "700", color: colors.text },
   imageButtons: {
     position: "absolute",
     left: 16,

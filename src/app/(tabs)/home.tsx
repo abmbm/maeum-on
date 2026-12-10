@@ -155,7 +155,7 @@ export default function HomeScreen() {
         {/* 요일 + 날짜 (좌우로 밀면 달이 바뀌어요) */}
         <View style={styles.grid} {...swipe.panHandlers}>
           {WEEKDAYS.map((w) => (
-            <View key={w} style={styles.cell}>
+            <View key={w} style={[styles.cell, styles.weekdayCell]}>
               <Text style={styles.weekday}>{w}</Text>
             </View>
           ))}
@@ -297,13 +297,15 @@ const styles = StyleSheet.create({
   },
   todayChipText: { fontSize: fontSize.tiny + 1, fontWeight: "700", color: colors.text },
   grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 12 },
-  cell: { width: `${100 / 7}%`, height: 46, alignItems: "center", justifyContent: "center" },
+  // 12/10 오후: 달력 크게 (칸 높이 46 → 54, 동그라미 36 → 42) — 아래 빈 공간을 달력이 채우게
+  cell: { width: `${100 / 7}%`, height: 54, alignItems: "center", justifyContent: "center" },
+  weekdayCell: { height: 34 }, // 요일 줄은 낮게
   weekday: { fontSize: fontSize.tiny, color: colors.textMuted },
   // 12/10: 테두리를 처음부터 투명하게 깔아 두고 색만 바꿔요 (안드로이드에서 네모로 깨지는 것 방지)
   dayCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     borderWidth: 2,
     borderColor: "transparent",
     overflow: "hidden",
@@ -312,14 +314,14 @@ const styles = StyleSheet.create({
   },
   today: { borderColor: colors.primary },
   dayPressed: { borderColor: colors.textMuted }, // 누른 날 표시: 연한 테두리만 (크기는 그대로)
-  dayText: { fontSize: fontSize.small + 1, color: colors.text },
+  dayText: { fontSize: fontSize.body, color: colors.text },
   dayTextOnColor: { fontWeight: "700", color: colors.text },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 12 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { fontSize: fontSize.tiny, color: colors.textSub },
   summary: {
-    marginTop: 24,
+    marginTop: 16, // 달력과 요약 사이 여백 살짝 줄임 (24 → 16)
     padding: 20,
     borderRadius: radius.lg,
     backgroundColor: colors.surface,

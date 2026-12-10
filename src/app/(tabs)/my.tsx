@@ -37,7 +37,18 @@ type Notice =
   | null;
 
 export default function MyScreen() {
-  const { nickname, diaries, streakDays, updateNickname, avatar, setAvatar } = useAppStore();
+  const {
+    nickname,
+    diaries,
+    streakDays,
+    updateNickname,
+    avatar,
+    setAvatar,
+    profilePhotoUri,
+    pickProfilePhoto,
+  } = useAppStore();
+  // 기본 프로필일 때 보여줄 닉네임 첫 글자 (이모지·한글도 한 글자로)
+  const initial = Array.from(nickname.trim())[0] ?? "";
   const [notice, setNotice] = useState<Notice>(null);
   const [avatarOpen, setAvatarOpen] = useState(false); // 12/10: 프로필 이미지 고르기 창
 
@@ -101,12 +112,21 @@ export default function MyScreen() {
             accessibilityLabel="프로필 이미지 바꾸기"
           >
             <View style={styles.avatar}>
-              {avatar === "oni" ? (
+              {avatar === "photo" && profilePhotoUri ? (
+                <Image
+                  source={{ uri: profilePhotoUri }}
+                  style={styles.avatarImage}
+                  resizeMode="cover"
+                />
+              ) : avatar === "oni" ? (
                 <Image
                   source={require("../../../assets/images/oni-profile.png")}
                   style={styles.avatarImage}
                   resizeMode="cover"
                 />
+              ) : initial ? (
+                // 기본 프로필: 닉네임 첫 글자
+                <Text style={styles.avatarInitial}>{initial}</Text>
               ) : (
                 <Ionicons name="person" size={28} color={colors.textSub} />
               )}
@@ -176,8 +196,15 @@ export default function MyScreen() {
       <ActionSheet
         visible={avatarOpen}
         title="프로필 이미지"
-        message="갤러리 사진으로 바꾸기는 준비 중이에요."
+        message="갤러리 사진은 이 휴대폰에만 저장되고 다른 사람에게 보이지 않아요."
         actions={[
+          {
+            label: "갤러리에서 사진 고르기",
+            onPress: () => {
+              setAvatarOpen(false);
+              pickProfilePhoto().catch((e) => console.warn("[프로필 사진 고르기 실패]", e));
+            },
+          },
           {
             label: "마음온 캐릭터",
             onPress: () => {
@@ -280,6 +307,7 @@ const styles = StyleSheet.create({
     overflow: "hidden", // 이미지를 동그랗게 자르기
   },
   avatarImage: { width: 56, height: 56 },
+  avatarInitial: { fontSize: 22, fontWeight: "800", color: colors.textSub },
   avatarBadge: {
     position: "absolute",
     right: -2,

@@ -302,3 +302,71 @@ exports.generateReport = onCall(
     return { ...result, createdAt: today, notEnough: false };
   },
 );
+
+// ─────────────────────────────────────────────────────────────
+// [약 이름 검색] 감정 기록의 '약 복용' 태그에서 먹은 약을 정확한 이름으로 고르게 도와줘요.
+// - 식약처 '의약품 제품 허가정보' 공공데이터에서 이름만 찾아요 (효능·부작용 같은 의학 정보는 보여주지 않아요)
+// - 공공데이터 키는 앱에 넣지 않고 서버 비밀값(DATA_GO_KR_KEY)에만 둬요
+//   설정: npx firebase-tools functions:secrets:set DATA_GO_KR_KEY
+// ─────────────────────────────────────────────────────────────
+
+const DATA_GO_KR_KEY = defineSecret("DATA_GO_KR_KEY");
+const MED_PATH = "apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnInq08";
+const medCache = new Map(); // 같은 검색어는 서버가 켜져 있는 동안 다시 묻지 않아요
+
+exports.searchMedicine = onCall(
+  { region: "asia-northeast3", secrets: [DATA_GO_KR_KEY], maxInstances: 5 },
+  async (request) => {
+    if (!request.auth?.uid) throw new HttpsError("unauthenticated", "로그인이 필요해요.");
+    const query = String(request.data?.query ?? "").trim().slice(0, 30);
+    if (query.length < 2) return { items: [] };
+    if (medCache.has(query)) return { items: medCache.get(query) };
+
+    const params = new URLSearchParams({
+      serviceKey: DATA_GO_KR_KEY.value().trim(), // 붙여넣을 때 들어간 줄바꿈·공백 제거
+      type: "json",
+      pageNo: "1",
+      numOfRows: "30",
+      item_name: query,
+    });
+    // 공공데이터 서버가 https 연결을 거절할 때가 있어서, 실패하면 http로 한 번 더 시도해요
+    let json;
+    let lastError;
+    for (const scheme of ["https", "http"]) {
+      try {
+        const res = await fetch(`${scheme}://${MED_PATH}?${params}`, {
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!res.ok) throw new Error(`식약처 응답 ${res.status}: ${(await res.text()).slice(0, 200)}`);
+        json = await res.json();
+        break;
+      } catch (error) {
+        lastError = error;
+        logger.warn("약 이름 검색 시도 실패", {
+          scheme,
+          error: String(error),
+          cause: String(error?.cause?.code ?? error?.cause ?? ""),
+        });
+      }
+    }
+    if (!json) {
+      logger.error("약 이름 검색 실패", { query, error: String(lastError) });
+      throw new HttpsError("unavailable", "약 이름을 찾지 못했어요. 잠시 후 다시 시도해 주세요.");
+    }
+
+    const raw = json?.body?.items ?? [];
+    const list = Array.isArray(raw) ? raw : Array.isArray(raw?.item) ? raw.item : raw?.item ? [raw.item] : [];
+    const seen = new Set();
+    const items = [];
+    for (const it of list) {
+      const name = String(it?.ITEM_NAME ?? "").trim();
+      if (!name || seen.has(name)) continue;
+      if (it?.CANCEL_NAME && it.CANCEL_NAME !== "정상") continue; // 허가 취소된 약은 빼요
+      seen.add(name);
+      items.push({ name, company: String(it?.ENTP_NAME ?? "").trim(), seq: String(it?.ITEM_SEQ ?? "") });
+      if (items.length >= 15) break;
+    }
+    medCache.set(query, items);
+    return { items };
+  },
+);

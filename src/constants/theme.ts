@@ -12,8 +12,8 @@ export const colors = {
   textSub: "#575254", // 보조 글자 (온이 테두리·눈·입 선 색)
   textMuted: "#A39C9C", // 흐린 글자 (힌트, 비활성)
   brand: "#FCD381", // 포인트 노랑 (온이 연필): 기록하기 + 버튼 등
-  primary: "#575254", // 주요 버튼, 선택 상태 (온이 선 색 - 흰 글자가 잘 보여요)
-  primaryDark: "#3B3638", // 누른 상태, 진한 강조 글자
+  primary: "#C8654D", // 주요 버튼, 선택 상태 (12/10: 진회색 → 따뜻한 테라코타, 흰 글자가 잘 보이는 진하기)
+  primaryDark: "#A64E39", // 누른 상태, 진한 강조 글자 (테라코타를 한 단계 진하게)
   primarySoft: "#FDE3DC", // 선택된 칩·연한 강조 배경 (온이 볼터치)
   sun: "#FCD381", // 포인트 (햇살 = 온이 연필 노랑)
   secondary: "#F4A99A", // 서브 포인트 (볼터치를 진하게) - 지금은 안 쓰임
@@ -21,6 +21,9 @@ export const colors = {
   onPrimary: "#FFFFFF", // 주요 버튼 위 글자
   onBrand: "#3B3638", // 노랑(brand) 위 글자·아이콘
   danger: "#E0473C",
+  // 아래 탭(네비) 색 (12/10): 탁한 회색 대신 온이 볼터치를 진하게 한 따뜻한 살구·테라코타
+  tabActive: "#C8654D", // 선택된 탭 아이콘·글자 (밝은 배경에서도 잘 보이게 조금 진하게)
+  tabInactive: "#B8ADA8", // 선택 안 된 탭 (따뜻한 베이지 회색)
 };
 
 export const radius = { sm: 8, md: 12, lg: 16, xl: 22, full: 999 };

@@ -14,6 +14,7 @@ import type {
   Diary,
   Place,
   Recommendation,
+  MedicineItem,
   ReportAI,
   Review,
 } from "../data/types";
@@ -31,6 +32,8 @@ import {
 import * as bookmarkService from "../services/bookmarks";
 import * as counselingService from "../services/counseling";
 import * as diaryService from "../services/diary";
+import * as medicineService from "../services/medicine";
+import * as photoService from "../services/profilePhoto";
 import * as placesService from "../services/places";
 import * as recommendService from "../services/recommend";
 import * as reminderService from "../services/reminder";
@@ -40,7 +43,10 @@ import { daysAgo, toDateKey } from "../utils/date";
 type AppStore = {
   nickname: string;
   updateNickname: (name: string) => Promise<void>; // 마이페이지 닉네임 수정. 실패하면 한국어 메시지로 에러를 던져요
-  avatar: ProfileAvatar; // 12/10: 프로필 이미지 (기본 / 온이)
+  avatar: ProfileAvatar; // 12/10: 프로필 이미지 (기본 / 온이 / 갤러리 사진)
+  searchMedicines: (query: string) => Promise<MedicineItem[]>; // 약 이름 검색 (2글자 이상, 실패하면 에러)
+  profilePhotoUri: string | null; // 갤러리 사진 주소 (이 휴대폰에 저장된 게 없으면 null → 기본 프로필로 보여요)
+  pickProfilePhoto: () => Promise<boolean>; // 갤러리에서 고르고 저장. 골랐으면 true, 취소하면 false
   setAvatar: (a: ProfileAvatar) => void; // 화면에 바로 바꾸고 저장, 실패하면 되돌려요
   account: { email: string; joinedAt: string; consentAt: string }; // 개인정보 화면용
   // 회원 탈퇴: 비밀번호 확인 → 내 기록 삭제(후기는 익명으로 남김) → 계정 삭제. 실패하면 한국어 메시지로 에러를 던져요
@@ -105,6 +111,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [uid, setUid] = useState<string | null>(null);
   const [nickname, setNickname] = useState("");
   const [avatar, setAvatarState] = useState<ProfileAvatar>("default");
+  const [profilePhotoUri, setProfilePhotoUri] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [joinedAt, setJoinedAt] = useState("");
   const [consentAt, setConsentAt] = useState("");
@@ -187,6 +194,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   // 로그인하면 내 닉네임과 일기를 불러오고, 로그아웃하면 비워요
   useEffect(() => {
+    // 이 휴대폰에 저장해 둔 프로필 사진 (사진을 바꾸면 주소 뒤 숫자를 바꿔서 새 사진이 보이게)
+    setProfilePhotoUri(uid ? photoService.getProfilePhotoUri(uid) : null);
     if (!uid) {
       setNickname("");
       setAvatarState("default");
@@ -246,6 +255,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setNickname(name.trim());
     },
     avatar,
+    searchMedicines: (query) => medicineService.searchMedicines(query),
+    profilePhotoUri,
+    pickProfilePhoto: async () => {
+      if (!uid) return false;
+      const uri = await photoService.pickProfilePhoto(uid);
+      if (!uri) return false;
+      setProfilePhotoUri(`${uri}?v=${Date.now()}`);
+      store.setAvatar("photo");
+      return true;
+    },
     setAvatar: (a) => {
       const prev = avatar;
       setAvatarState(a);
@@ -257,7 +276,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     account: { email, joinedAt, consentAt },
     deleteAccount: async (password) => {
       try {
+        const myUid = uid;
         await accountService.deleteMyAccount(password);
+        if (myUid) photoService.deleteProfilePhoto(myUid); // 휴대폰에 저장한 프로필 사진도 지워요
       } catch (e) {
         console.warn("[회원 탈퇴 실패]", e);
         throw new Error(toKoreanError(e));
