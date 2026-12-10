@@ -281,7 +281,8 @@ type WheelProps = {
   onChange: (index: number) => void;
 };
 
-function Wheel({ items, index, onChange }: WheelProps) {
+// 12/11: 시간 고르기 창(TimeSheet)에서도 같은 휠을 쓰려고 밖으로 꺼냈어요 (export)
+export function Wheel({ items, index, onChange }: WheelProps) {
   const listRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [center, setCenter] = useState(index); // 지금 가운데 줄에 있는 항목 (굵게 보여요)
 

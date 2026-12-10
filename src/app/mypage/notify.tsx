@@ -1,12 +1,17 @@
 // [14-4] 기록 알림 설정 (마이페이지 → 앱 설정)
-import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { Header, Screen } from "../../components";
 import ActionSheet from "../../components/ActionSheet";
+import TimeSheet from "../../components/TimeSheet";
 import { colors, fontSize, radius } from "../../constants/theme";
-import { DEFAULT_REMINDER, getReminder, saveReminder, type Reminder } from "../../services/reminder";
+import {
+  DEFAULT_REMINDER,
+  getReminder,
+  saveReminder,
+  type Reminder,
+} from "../../services/reminder";
 
 // 21:00 → "오후 9:00"
 function timeText(hour: number, minute: number) {
@@ -33,7 +38,9 @@ export default function NotifyScreen() {
       const result = await saveReminder(next);
       if (result === "denied") {
         setReminder({ ...next, on: false });
-        setNotice("알림 권한이 꺼져 있어요. 휴대폰 설정 → 애플리케이션 → Expo Go → 알림에서 허용해 주세요.");
+        setNotice(
+          "알림 권한이 꺼져 있어요. 휴대폰 설정 → 애플리케이션 → Expo Go → 알림에서 허용해 주세요.",
+        );
       } else {
         setReminder(next);
       }
@@ -45,15 +52,11 @@ export default function NotifyScreen() {
     }
   };
 
-  const handlePick = (event: DateTimePickerEvent, picked?: Date) => {
-    if (Platform.OS === "android") setPickerOpen(false);
-    if (event.type === "set" && picked) {
-      apply({ ...reminder, hour: picked.getHours(), minute: picked.getMinutes() });
-    }
+  // 12/11: 휴대폰 기본 시계 대신 우리 앱 시간 고르기 창(TimeSheet)에서 "확인"을 누르면 저장
+  const handlePick = (hour: number, minute: number) => {
+    setPickerOpen(false);
+    apply({ ...reminder, hour, minute });
   };
-
-  const pickerValue = new Date();
-  pickerValue.setHours(reminder.hour, reminder.minute, 0, 0);
 
   return (
     <Screen>
@@ -98,9 +101,13 @@ export default function NotifyScreen() {
         </View>
       </ScrollView>
 
-      {pickerOpen && (
-        <DateTimePicker value={pickerValue} mode="time" is24Hour={false} onChange={handlePick} />
-      )}
+      <TimeSheet
+        visible={pickerOpen}
+        hour={reminder.hour}
+        minute={reminder.minute}
+        onSelect={handlePick}
+        onClose={() => setPickerOpen(false)}
+      />
 
       <ActionSheet
         visible={notice !== null}
