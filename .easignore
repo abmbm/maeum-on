@@ -1,0 +1,36 @@
+# EAS 빌드(APK)에 올릴 때 뺄 파일 목록
+# - 이 파일이 있으면 EAS는 .gitignore 대신 이걸 봐요.
+# - .gitignore와 같지만 .env는 빼지 않아요 → 빌드된 APK에도 Firebase·카카오 키가 들어가야 앱이 켜져요.
+#   (EXPO_PUBLIC_ 키는 원래 앱 안에 들어가는 공개용 키예요. GitHub에는 여전히 안 올라가요)
+# - 서버 관리자 키, 서버 코드, 스크립트는 앱에 필요 없어서 올리지 않아요.
+
+# 절대 올리면 안 되는 것
+serviceAccountKey.json
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+
+# 앱에 필요 없는 것
+node_modules/
+functions/
+scripts/
+.firebase/
+firebase-debug.log
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.kotlin/
+*.orig.*
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+*.tsbuildinfo
+example
+/ios
+/android
