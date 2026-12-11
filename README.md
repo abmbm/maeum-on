@@ -1,56 +1,130 @@
-# Welcome to your Expo app 👋
+# 마음온 (maeum-on)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+> **오늘의 마음에 불을 켜다**
+> 감정·상담 기록으로 나와 맞는 정신건강 전문가를 찾는 기록 중심 마음 관리 앱
 
-## Get started
+AI:ON 2026 (명지전문대학 앵커사업단 AI학과지원팀) 출품작 · 배화여자대학교 **뽀나** 팀
 
-1. Install dependencies
+---
 
-   ```bash
-   npm install
-   ```
+## 해결하려는 문제
 
-2. Start the app
+- 정신건강의학과·심리상담소를 고를 때는 **진료 스타일이 나와 맞는지**가 가장 중요하지만, 얻을 수 있는 정보는 전공·경력 위주예요.
+- 상담과 상담 사이 간격이 길어 **그동안의 감정 변화를 기억하기 어렵고**, 상담실에서 하고 싶던 말을 놓쳐요.
+- 병원 탐색과 감정·상담 기록이 서로 다른 앱에 흩어져 **관리가 끊겨요.**
 
-   ```bash
-   npx expo start
-   ```
+## 핵심 아이디어: 기록이 탐색으로 이어지는 순환 구조
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```mermaid
+flowchart LR
+  A["① 기록<br/>감정 일기 + AI 한 줄 정리"] --> B["② 상담 준비<br/>2주 감정 리포트 + AI 정리"]
+  B --> C["③ 탐색<br/>지도 + 후기 기반 전문가 추천"]
+  C --> D["④ 공유<br/>진료 스타일 성향 후기"]
+  D --> A
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+내 상담 회고(후기)가 다른 사람의 탐색 정보가 되는 선순환이에요. 비중은 **기록 60 : 탐색 25 : 소통 15**.
 
-### Other setup steps
+## 주요 기능
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+| 영역 | 기능 |
+|---|---|
+| **기록** | 감정 7종 + 강도(0~5, 0.5 단위 슬라이더) + 활동 태그 + 메모로 감정 일기, 감정 캘린더, 이번 달 가장 많이 느낀 감정 |
+| | 약 복용 기록: 식약처 의약품 허가정보로 약 이름을 찾아 기록 (의학 정보·조언은 보여주지 않음) |
+| | 상담 기록 (날짜·기관·인사이트·다음에 말할 것), 기관별 보기 |
+| **상담 준비** | 최근 14일 감정 그래프, 주요 감정·활동, **AI 감정 흐름**, **AI "이번 상담에서 이야기해 볼 것"** |
+| **탐색** | 카카오맵 기관 지도 (송파·서대문·서초 54곳), 유형·야간주말 필터, 검색, 기관 상세(운영시간·진료 스타일 비율) |
+| | **나에게 맞는 전문가 추천**: 선호 스타일 5문항 → 후기 성향 비율로 매칭률 계산 |
+| **공유** | 5가지 축(대화 방식·진료 템포·설명 방식·치료 접근·분위기) 익명 성향 후기, 4회 이상 방문 후기 배지 |
+| **안전·개인정보** | '도움이 필요할 때'(109 · 1577-0199 · 1388) 항상 제공, 앱 잠금(지문·PIN), 민감정보·국외이전(Gemini) 동의, 회원 탈퇴 시 기록 삭제 |
 
-## Learn more
+> 성향 태그는 좋고 나쁨이 아니라 **"나와 맞는지"**를 보는 정보라서 별점·평균 점수를 만들지 않았어요.
 
-To learn more about developing your project with Expo, look at the following resources:
+## AI 활용
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+### 앱 안의 AI (Google Gemini)
+| 기능 | 언제 | 입력 |
+|---|---|---|
+| 일기 한 줄 정리 | 일기를 저장하면 자동 | 그날 감정·강도·활동·메모 |
+| 감정 흐름 | 상담 준비 리포트를 열 때 | 최근 14일 기록 |
+| 이번 상담에서 이야기해 볼 것 (3개) | 상담 준비 리포트를 열 때 | 최근 14일 기록 + 지난 상담 메모 |
 
-## Join the community
+- **모델**: Gemini Flash-Lite, Firebase Cloud Functions(서울 리전)에서만 호출해 API 키가 앱에 들어가지 않아요.
+- **프롬프트 원칙**: 기록에 있는 내용만 정리, 진단·병명·치료·약 조언 금지. 화면에 "AI가 기록을 요약한 것이며 진단이 아니에요"를 표시해요.
+- **비용·안정성**: 같은 기록이면 저장된 결과를 재사용하고, 리포트는 하루 10회로 제한해요.
+- 전문가 추천의 **매칭률은 AI 추측이 아니라** 실제 이용자 후기의 성향 비율로 계산해요(근거가 투명하도록).
 
-Join our community of developers creating universal apps.
+### 개발 과정의 AI
+- **UX Pilot**으로 15개 화면 와이어프레임 제작
+- **Claude**(프로젝트 지침·인수인계서) + **Claude Code**로 바이브 코딩: 팀 규칙·서비스 원칙을 지침에 넣어 같은 기준으로 구현하고, 작업지시서의 '완료 확인' 항목으로 작게 검증
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## 기술 스택
+
+| 구분 | 사용 기술 |
+|---|---|
+| 앱 | Expo SDK 58, React Native 0.88, React 19, TypeScript, expo-router |
+| 백엔드 | Firebase Authentication(이메일), Cloud Firestore(서울), Cloud Functions(Node 22) |
+| AI | Google Gemini API (Cloud Functions에서 호출) |
+| 지도 | 카카오맵 JavaScript API + react-native-webview |
+| 공공데이터 | 건강보험심사평가원 병원정보·의료기관별상세정보, 보건복지부 정신건강복지센터 현황, 식품의약품안전처 의약품 제품 허가정보 |
+| 빌드 | EAS Build (Android APK) |
+
+## 시스템 구조
+
+```mermaid
+flowchart LR
+  App["마음온 앱<br/>(Expo / React Native)"] -->|로그인| Auth[Firebase Auth]
+  App -->|일기·상담·후기·기관| DB[(Cloud Firestore)]
+  DB -->|일기 저장 시| F1[Cloud Function<br/>summarizeDiary]
+  App -->|리포트 열기| F2[Cloud Function<br/>generateReport]
+  App -->|약 이름 검색| F3[Cloud Function<br/>searchMedicine]
+  F1 --> G[Gemini API]
+  F2 --> G
+  F3 --> M[식약처 공공데이터]
+  App -->|지도| K[카카오맵]
+```
+
+## 개인정보·보안
+
+- 일기·상담 기록은 Firestore 보안 규칙으로 **본인만 읽고 쓸 수 있어요** (`users/{uid}/**`).
+- 후기는 작성자 정보 없이 **익명**으로 보여요. 기관 통계는 정해진 칸만 바꿀 수 있어요.
+- Gemini 키·공공데이터 키는 **서버 비밀값(Secret Manager)**에만 있어요. 저장소에는 키가 없어요.
+- 회원 탈퇴 시 비밀번호로 본인 확인 후 일기·상담 기록·계정을 삭제하고, 후기는 작성자 정보만 지워 익명으로 남겨요.
+- 프로필 사진·앱 잠금·알림 설정은 **휴대폰에만** 저장해요.
+
+## 폴더 구조
+
+```
+src/
+├─ app/          화면 (홈·기록·지도·마이 탭, 일기·상담·후기 작성, 리포트, 추천, 기관 상세, 마이페이지 하위 화면)
+├─ components/   공통 부품 (카카오맵, 달력, 슬라이더, 앱 잠금 화면, 약 검색 등)
+├─ constants/    색·감정·기관 유형 등 공통 값
+├─ data/         데이터 타입
+├─ lib/          Firebase 초기화
+├─ services/     Firestore·AI·공공데이터 연결 함수
+├─ store/        AppStore (화면은 여기서만 데이터를 받아요)
+└─ utils/        날짜 도구
+functions/       Cloud Functions (Gemini 호출, 약 이름 검색)
+scripts/         기관 데이터 수집·업로드 스크립트
+```
+
+## 실행 방법
+
+> 실제 실행에는 Firebase·카카오 키가 필요해요. 심사용으로는 **시연 영상** 또는 **APK**로 확인해 주세요.
+
+```bash
+npm install
+cp .env.example .env   # 키 값 채우기
+npx expo start -c      # Android Expo Go(SDK 58)로 QR 스캔
+```
+
+APK 빌드: `npx eas-cli@latest build -p android --profile preview`
+
+## 팀 뽀나
+
+| 이름 | 역할 |
+|---|---|
+| 고나경 | 팀장 · 기획 · UI 디자인 · 프론트엔드 |
+| 안보민 | 백엔드 · AI 서버 · 데이터 |
+
+멘토: 장규호 교수님
